@@ -32,11 +32,11 @@ for ($setupAttempt = 1; $setupAttempt -le 3; $setupAttempt++) {
     New-Item -ItemType Directory -Force -Path $stagingDirectory | Out-Null
     & $compiler /Qp ('/O' + $stagingDirectory) packaging\installer.iss
     if ($LASTEXITCODE -eq 0) {
-        Copy-Item -LiteralPath (Join-Path $stagingDirectory 'RahulsToolbox-3.3.0-Setup.exe') -Destination (Join-Path $projectRoot 'release\RahulsToolbox-3.3.0-Setup.exe') -Force
+        Copy-Item -LiteralPath (Join-Path $stagingDirectory 'RahulsToolbox-3.4.0-Setup.exe') -Destination (Join-Path $projectRoot 'release\RahulsToolbox-3.4.0-Setup.exe') -Force
         $compiled = $true
         break
     }
     Start-Sleep -Seconds 2
 }
 if (-not $compiled) { throw 'Installer compilation failed after three fresh staging attempts.' }
-Get-FileHash -Algorithm SHA256 release\RahulsToolbox-3.3.0-Setup.exe | Format-List
+Get-FileHash -Algorithm SHA256 release\RahulsToolbox-3.4.0-Setup.exe | Format-List

@@ -20,9 +20,9 @@ from .pdf_editor import PdfEditor
 from .duplicates import DuplicateDialog
 from .cards import ToolCard, sharp_pixmap, tone_pill, set_tone
 from .pdf_workspace import PdfWorkspace
-from . import motion
+from . import motion, __version__
 
-VERSION = "3.3.0"
+VERSION = __version__
 KIND_STYLE = {"pdf": ("file", "red", "PDF WORKSPACE"), "images": ("image", "blue", "IMAGE WORKSPACE"),
               "folder": ("folder", "green", "FOLDER WORKSPACE"), "unsupported": ("alert", "yellow", "REVIEW YOUR SELECTION"),
               "none": ("upload", "blue", "START WITH A FILE")}

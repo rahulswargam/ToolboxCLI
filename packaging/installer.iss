@@ -1,5 +1,5 @@
 #define AppName "Rahul's Toolbox"
-#define AppVersion "3.3.0"
+#define AppVersion "3.4.0"
 
 [Setup]
 #ifdef VerificationBuild
@@ -30,11 +30,11 @@ WizardImageStretch=yes
 SetupIconFile=..\assets\toolbox.ico
 UninstallDisplayIcon={app}\toolbox-brand.ico
 #ifdef VerificationBuild
-OutputDir=..\artifacts\installer-verification-3.3.0
+OutputDir=..\artifacts\installer-verification-3.4.0
 #else
 OutputDir=..\release
 #endif
-OutputBaseFilename=RahulsToolbox-3.3.0-Setup
+OutputBaseFilename=RahulsToolbox-3.4.0-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 LicenseFile=..\THIRD_PARTY_NOTICES.md

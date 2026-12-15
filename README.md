@@ -1,13 +1,13 @@
 # 🧰 RAHUL'S TOOLBOX
 
-## Windows desktop application — v3.3.0
+## Windows desktop application — v3.4.0
 
 The project now includes a native **Qt / PySide6 Windows desktop application**
-with a monochrome dashboard, custom icons, searchable tool cards, favorites, recent
+with a Google-colored dashboard, Google Sans type, motion, custom icons, searchable tool cards, favorites, recent
 activity, background processing, native file dialogs and configurable output.
 The original terminal application is also available (documented below).
 
-### Monochrome workspace, themes and file suggestions
+### Workspace, themes and file suggestions
 
 ### Fill & Sign workspace — v3.3.0
 
@@ -53,10 +53,20 @@ Icons are rendered at double resolution for Windows display scaling. The
 tool grid includes edge padding so the final row is fully visible at the end
 of scrolling. Alignment checks cover both themes and multiple window sizes.
 
-The desktop UI uses black, white and neutral shades throughout. In **Settings →
-Appearance**, choose **Dark**, **Light**, or **Auto · follow Windows**. Changes
-apply immediately, are saved between launches, and Auto reacts to Windows app
-theme changes while the application is running.
+Version 3.4.0 redesigns the desktop UI with Google's palette (blue, red,
+yellow and green accents on light or dark surfaces) and Google Sans, falling
+back to Segoe UI where Google Sans is not installed. Each tool category has its
+own color. In **Settings → Appearance**, choose **Dark**, **Light**, or
+**Auto · Follow Windows**. Changes apply immediately, are saved between
+launches, and Auto reacts to Windows app theme changes while the application
+is running.
+
+Short animations accompany file selection, navigation and progress. Tools run
+inside their own window with a progress ring and percentage; on success the
+window closes and the dashboard shows a notice with **Open Folder**. The run
+button names the job, such as **Compress Image** or **Compress Images**. File
+pickers open on the Desktop. In **Settings → Motion**, choose **Full Motion**,
+**Reduced Motion**, or **Auto**, which reduces motion on 1–2 core PCs.
 
 Preferences are generated at `%APPDATA%\RahulsToolbox\settings\preferences.json`.
 The Settings screen includes an **Open settings folder** button. This folder
@@ -70,13 +80,14 @@ folder offers duplicate cleanup and image renaming. Opening a suggested tool
 preloads the selection. Mixed or unsupported selections receive guidance
 without starting a conversion. Selecting a file never sends it to a server.
 
-The original monochrome T/tray logo is included as an editable SVG and as
-high-resolution PNG/ICO assets; installer artwork uses the same identity.
+The T/tray logo is drawn in four brand colors; the high-resolution PNG/ICO
+assets and installer artwork are generated from it. `assets/toolbox.svg` keeps
+the original monochrome outline.
 
 ### Install on Windows 10 / 11 (64-bit)
 
-Download **RahulsToolbox-3.3.0-Setup.exe** from the
-[v3.3.0 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.3.0)
+Download **RahulsToolbox-3.4.0-Setup.exe** from the
+[v3.4.0 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.0)
 and follow the setup wizard.
 The installer bundles Python, Qt and the PDF/image libraries. No separate
 Python, pip, Office, Adobe Reader or network connection is needed at runtime.
@@ -132,7 +143,7 @@ powershell -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
 Outputs: `dist/RahulsToolbox/RahulsToolbox.exe`,
-`release/RahulsToolbox-3.3.0-Setup.exe` and the matching source ZIP.
+`release/RahulsToolbox-3.4.0-Setup.exe` and the matching source ZIP.
 Keep the entire portable `dist/RahulsToolbox` folder together.
 Build scripts use PyInstaller and Inno Setup; dependency versions are recorded
 in `requirements-desktop.lock.txt`. Third-party notices and collected license
@@ -148,12 +159,12 @@ for the original tools. `packaging/` contains reproducible build scripts.
 ### Branches and releases
 
 `dev` is the integration branch. Tested releases are promoted to `prod` and
-tagged with their version, such as `v3.3.0`. GitHub Releases carry the Windows
+tagged with their version, such as `v3.4.0`. GitHub Releases carry the Windows
 installer, matching source archive and SHA-256 checksums. Generated builds,
 virtual environments, local settings, downloaded QA documents and test caches
 are excluded from Git.
 
-See [the v3.3.0 release notes](docs/releases/v3.3.0.md) and
+See [the v3.4.0 release notes](docs/releases/v3.4.0.md) and
 [form-filling research](docs/form-filling-research.md).
 
 ---
