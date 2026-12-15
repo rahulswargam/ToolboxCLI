@@ -115,7 +115,11 @@ QFrame#fileChip:hover { border-color: $strong; }
 QPushButton#tileRemove { background: $surface; color: $text; border: 1px solid $border; border-radius: 14px; padding: 0; font-size: 12px; }
 QPushButton#tileRemove:hover { background: $red_bg; color: $red; border-color: $red; }
 QFrame#emptyFiles { background: $raised; border: 1.5px dashed $strong; border-radius: 16px; }
-QFrame#emptyFiles[dragging="true"] { background: $blue_bg; border-color: $blue; }
+QFrame#emptyFiles:hover, QFrame#emptyFiles[dragging="true"] { background: $blue_bg; border-color: $primary; }
+QFrame#emptyFiles:focus { border: 2px dashed $primary; }
+QFrame#addTile { background: transparent; border: 1.5px dashed $strong; border-radius: 16px; }
+QFrame#addTile:hover, QFrame#addTile[dragging="true"] { background: $blue_bg; border-color: $primary; }
+QFrame#addTile:focus { border: 2px dashed $primary; }
 QFrame#toast { background: $surface; border: 1px solid $border; border-radius: 18px; }
 QFrame#errorBox { background: $red_bg; border-radius: 14px; }
 QLabel#cardTitle { font-size: 16px; font-weight: 500; }

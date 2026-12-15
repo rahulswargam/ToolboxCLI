@@ -36,6 +36,8 @@ def paint_glyph(p, kind):
         p.drawPolyline([QPoint(*x) for x in [(7,30),(17,21),(23,26),(29,19),(34,24)]])
     elif kind == "folder":
         p.drawPolyline([QPoint(*x) for x in [(5,13),(5,8),(16,8),(20,13),(35,13),(35,33),(5,33),(5,13)]])
+    elif kind == "plus":
+        p.drawLine(20, 9, 20, 31); p.drawLine(9, 20, 31, 20)
     elif kind == "check":
         p.drawPolyline([QPointF(9, 21), QPointF(17, 29), QPointF(32, 12)])
     elif kind == "alert":

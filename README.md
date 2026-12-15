@@ -1,6 +1,6 @@
 # 🧰 RAHUL'S TOOLBOX
 
-## Windows desktop application — v3.4.3
+## Windows desktop application — v3.4.4
 
 A native **Qt / PySide6 Windows desktop application** for everyday PDF, image
 and file tasks: sixteen local tools in a Google-colored dashboard with Google
@@ -8,7 +8,16 @@ Sans type, searchable tool cards, favorites, recent activity, background
 processing and a configurable output folder. Files never leave your PC. The
 original terminal application is also available (documented below).
 
-**What's new in 3.4.3**
+**What's new in 3.4.4**
+
+* **Choose files in the drop area:** click the dashed area, or its
+  **Choose Images**, **Choose PDF** or **Choose Folder** button, instead of a
+  separate button above it.
+* **Add more as you go:** after you choose files, an **Add More** tile follows
+  them; click it or drop files to add to the selection. Single-file and folder
+  tools show a **Change** tile instead.
+
+**Added in 3.4.3**
 
 * **Familiar text:** headings, card titles and labels are back to the lighter
   weight and gray from before 3.4.2, while card descriptions stay smaller and
@@ -51,8 +60,8 @@ original terminal application is also available (documented below).
 * **Desktop first:** file pickers open on your Desktop.
 * **Title Case** for headings, buttons, navigation and field labels.
 
-Download it from the [v3.4.3 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.3),
-or read the [3.4.3](docs/releases/v3.4.3.md), [3.4.2](docs/releases/v3.4.2.md),
+Download it from the [v3.4.4 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.4),
+or read the [3.4.4](docs/releases/v3.4.4.md), [3.4.3](docs/releases/v3.4.3.md), [3.4.2](docs/releases/v3.4.2.md),
 [3.4.1](docs/releases/v3.4.1.md) and [3.4.0](docs/releases/v3.4.0.md) release notes.
 
 ### Workspace, themes and file suggestions
@@ -121,8 +130,13 @@ columns that adapt to the window width: about four across at the default size,
 more when maximized and fewer when narrow, with spare width shared evenly.
 Each tile shows a thumbnail, the file name and size; with several files, a
 corner ✕ removes one from the list. Long names end in "…"; hover a tile to
-see its full path. You can also drop files onto the tool window to replace
-the selection.
+see its full path.
+
+Since 3.4.4, the dashed drop area is where you choose files: click it, use the
+**Choose** button inside it, or drop files onto it. Once files are chosen, an
+**Add More** tile after them opens the picker again and adds to the list;
+dropping more files onto the window adds them too, skipping any already
+listed. Tools that take one file or a folder show a **Change** tile instead.
 
 Since 3.4.2, the app opens maximized and the dashboard uses compact cards,
 four or five across in a maximized window, each with a short description. In
@@ -148,8 +162,8 @@ the original monochrome outline.
 
 ### Install on Windows 10 / 11 (64-bit)
 
-Download **RahulsToolbox-3.4.3-Setup.exe** from the
-[v3.4.3 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.3)
+Download **RahulsToolbox-3.4.4-Setup.exe** from the
+[v3.4.4 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.4)
 and follow the setup wizard.
 The installer bundles Python, Qt and the PDF/image libraries. No separate
 Python, pip, Office, Adobe Reader or network connection is needed at runtime.
@@ -205,7 +219,7 @@ powershell -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
 Outputs: `dist/RahulsToolbox/RahulsToolbox.exe`,
-`release/RahulsToolbox-3.4.3-Setup.exe` and the matching source ZIP.
+`release/RahulsToolbox-3.4.4-Setup.exe` and the matching source ZIP.
 Keep the entire portable `dist/RahulsToolbox` folder together.
 Build scripts use PyInstaller and Inno Setup; dependency versions are recorded
 in `requirements-desktop.lock.txt`. Third-party notices and collected license
@@ -221,12 +235,12 @@ for the original tools. `packaging/` contains reproducible build scripts.
 ### Branches and releases
 
 `dev` is the integration branch. Tested releases are promoted to `prod` and
-tagged with their version, such as `v3.4.3`. GitHub Releases carry the Windows
+tagged with their version, such as `v3.4.4`. GitHub Releases carry the Windows
 installer, matching source archive and SHA-256 checksums. Generated builds,
 virtual environments, local settings, downloaded QA documents and test caches
 are excluded from Git.
 
-See [the v3.4.3 release notes](docs/releases/v3.4.3.md) and
+See [the v3.4.4 release notes](docs/releases/v3.4.4.md) and
 [form-filling research](docs/form-filling-research.md).
 
 ---

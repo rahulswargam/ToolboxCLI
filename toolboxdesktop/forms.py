@@ -2,7 +2,7 @@
 from pathlib import Path
 from fnmatch import fnmatch
 
-from PySide6.QtCore import Qt, QTimer, QRectF, QSize
+from PySide6.QtCore import Qt, QTimer, QRectF, QSize, Signal
 from PySide6.QtGui import QImageReader, QPixmap, QPainter, QPainterPath
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLayout, QLineEdit, QComboBox, QMessageBox,
                                QScrollArea, QWidget, QFrame, QStackedWidget, QButtonGroup)
@@ -115,6 +115,61 @@ class FileTile(QFrame):
         if pix is not None:
             self.thumb.setPixmap(pix)
             self.thumb.setStyleSheet("background: transparent;")
+
+
+class DropArea(QFrame):
+    """A dashed area that opens the file picker when clicked; drops are handled by the tool window."""
+    clicked = Signal()
+
+    def __init__(self, name):
+        super().__init__()
+        self.setObjectName(name)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        # Reachable with Tab, but not focused (and outlined) as soon as the window opens.
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setProperty("dragging", False)
+
+    def set_dragging(self, active):
+        self.setProperty("dragging", active)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+
+class AddTile(DropArea):
+    """Sits after the selected files: click it, or drop onto the window, to add or change files."""
+    def __init__(self, text, tone, height):
+        super().__init__("addTile")
+        self.setFixedSize(FileTile.WIDTH, height)
+        self.setAccessibleName(text)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(10, 10, 10, 10)
+        column.setSpacing(6)
+        column.addStretch()
+        mark = icon_chip("plus", tone, 44, 22)
+        column.addWidget(mark, 0, Qt.AlignmentFlag.AlignHCenter)
+        title = label(text, "fieldLabel")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        column.addWidget(title)
+        hint = label("Click or drop here", "muted")
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        column.addWidget(hint)
+        column.addStretch()
+        for child in (mark, title, hint):
+            child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
 
 class FileGrid(QWidget):
@@ -296,23 +351,29 @@ class ToolForm(QDialog):
         self.count_pill.setFixedHeight(22)
         top.addWidget(self.count_pill)
         top.addStretch()
-        self.pick_button = button("Choose", lambda: self.pick(spec))
-        top.addWidget(self.pick_button)
         layout.addLayout(top)
         layout.addWidget(label(title_case(spec.prompt), "muted", True))
-        self.empty = QFrame()
-        self.empty.setObjectName("emptyFiles")
+        noun = self.file_noun()
+        self.empty = DropArea("emptyFiles")
+        self.empty.setAccessibleName(f"Choose {noun}")
+        self.empty.clicked.connect(lambda: self.pick(spec))
         empty_layout = QVBoxLayout(self.empty)
         empty_layout.setContentsMargins(20, 22, 20, 22)
-        empty_layout.setSpacing(8)
+        empty_layout.setSpacing(10)
         hero = motion.HeroGraphic(72)
         self.empty_graphic = hero
         empty_layout.addWidget(hero, 0, Qt.AlignmentFlag.AlignHCenter)
-        hint = label("Drop a folder here, or choose one from your Desktop." if spec.kind == "folder"
-                     else "Drop files here, or choose them from your Desktop.", "muted", True)
+        hint = label(f"Drop {'a folder' if spec.kind == 'folder' else 'your ' + noun.lower()} here, "
+                     "or click to choose from your Desktop.", "muted", True)
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_layout.addWidget(hint)
+        for child in (hero, hint):
+            child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.choose_button = button(f"Choose {noun}", lambda: self.pick(spec), True)
+        self.choose_button.setMinimumWidth(180)
+        empty_layout.addWidget(self.choose_button, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(self.empty)
+        self.add_tile = None
         self.chip_box = FileGrid()
         layout.addWidget(self.chip_box)
         if self.tool.key == "rename_by_date":
@@ -433,7 +494,14 @@ class ToolForm(QDialog):
             return []
         return list(value) if isinstance(value, list) else [value]
 
-    def pick(self, spec):
+    def file_noun(self):
+        spec = self.path_spec
+        if spec.kind == "folder":
+            return "Folder"
+        pdf = "pdf" in spec.prompt.lower()
+        return ("PDFs" if pdf else "Images") if spec.kind == "files" else ("PDF" if pdf else "Image")
+
+    def pick(self, spec, add=False):
         filters = ";;".join(f"{name} ({extensions})" for name, extensions in spec.filetypes)
         if spec.kind == "folder":
             value = open_folder(self, spec.prompt)
@@ -442,6 +510,8 @@ class ToolForm(QDialog):
         else:
             value = open_file(self, spec.prompt, filters)
         if value:
+            if add and spec.kind == "files":
+                value = list(dict.fromkeys(self.selected_list() + [str(Path(p).resolve()) for p in value]))
             self.set_path(spec, value)
             self.refresh_files(animate=True)
 
@@ -463,7 +533,6 @@ class ToolForm(QDialog):
         self.chips = []
         noun = "folder" if spec.kind == "folder" else ("PDF" if "pdf" in spec.prompt.lower() else "image")
         self.count_pill.setText(f"{count} {noun.upper()}{'S' if count != 1 else ''}" if count else "NONE YET")
-        self.pick_button.setText(title_case(("Change " if count else "Choose ") + ("folder" if spec.kind == "folder" else "files" if spec.kind == "files" else "file")))
         self.empty.setVisible(count == 0)
         self.chip_box.setVisible(count > 0)
         for path in paths[:MAX_CHIPS]:
@@ -472,7 +541,15 @@ class ToolForm(QDialog):
             if Path(path).is_file() and Path(path).suffix.lower() != ".pdf":
                 self.pending_thumbnails.append(chip)
         more = label(f"And {count - MAX_CHIPS} more files", "muted") if count > MAX_CHIPS else None
-        self.chip_box.set_tiles(self.chips, more)
+        self.add_tile = None
+        tiles = list(self.chips)
+        if count:
+            adding = spec.kind == "files"
+            height = self.chips[0].sizeHint().height()
+            self.add_tile = AddTile(f"Add More {self.file_noun()}" if adding else f"Change {self.file_noun()}", self.tone, height)
+            self.add_tile.clicked.connect(lambda: self.pick(spec, add=adding))
+            tiles.append(self.add_tile)
+        self.chip_box.set_tiles(tiles, more)
         if animate:
             motion.stagger(self.chips, step=35, duration=260)
         if self.pending_thumbnails:
@@ -503,10 +580,10 @@ class ToolForm(QDialog):
     def set_dragging(self, active):
         if not self.path_spec:
             return
-        self.empty.setProperty("dragging", active)
-        self.empty.style().unpolish(self.empty)
-        self.empty.style().polish(self.empty)
+        self.empty.set_dragging(active)
         self.empty_graphic.set_dragging(active)
+        if self.add_tile is not None:
+            self.add_tile.set_dragging(active)
 
     def dropEvent(self, event):
         self.set_dragging(False)
@@ -517,7 +594,7 @@ class ToolForm(QDialog):
             error(self, "These files don't work with this tool. " + spec.prompt + ".")
             return
         if spec.kind == "files":
-            value = list(dict.fromkeys(usable))
+            value = list(dict.fromkeys(self.selected_list() + usable))
         else:
             value = usable[0]
         self.set_path(spec, value)

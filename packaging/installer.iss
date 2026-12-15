@@ -1,5 +1,5 @@
 #define AppName "Rahul's Toolbox"
-#define AppVersion "3.4.3"
+#define AppVersion "3.4.4"
 ; A per-version icon filename makes Windows load the new logo instead of a cached one.
 #define IconName "toolbox-brand-" + AppVersion + ".ico"
 
@@ -32,11 +32,11 @@ WizardImageStretch=yes
 SetupIconFile=..\assets\toolbox.ico
 UninstallDisplayIcon={app}\{#IconName}
 #ifdef VerificationBuild
-OutputDir=..\artifacts\installer-verification-3.4.3
+OutputDir=..\artifacts\installer-verification-3.4.4
 #else
 OutputDir=..\release
 #endif
-OutputBaseFilename=RahulsToolbox-3.4.3-Setup
+OutputBaseFilename=RahulsToolbox-3.4.4-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 LicenseFile=..\THIRD_PARTY_NOTICES.md

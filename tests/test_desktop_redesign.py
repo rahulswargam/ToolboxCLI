@@ -142,3 +142,50 @@ def test_sound_setting_is_saved(window):
     assert window.settings.value("sounds") is False and not sound.enabled()
     window.sound_choice.setCurrentIndex(window.sound_choice.findData(True))
     assert window.settings.value("sounds") is True and sound.enabled()
+
+
+def test_drop_area_chooses_files_and_add_tile_appends(window, tmp_path, monkeypatch):
+    from PySide6.QtCore import QMimeData, QUrl, QPointF, Qt
+    from PySide6.QtGui import QDropEvent
+    from PySide6.QtTest import QTest
+    import toolboxdesktop.forms as forms
+    first, second, third = [str(p.resolve()) for p in images(tmp_path, 3)]
+    picks = [[first], [second]]
+    monkeypatch.setattr(forms, "open_files", lambda parent, caption, filters: picks.pop(0))
+    form = window.create_tool_dialog(tool("compress_images"))
+    form.resize(900, 700)
+    form.show()
+    assert not hasattr(form, "pick_button")
+    assert form.choose_button.text() == "Choose Images"
+    QTest.mouseClick(form.empty, Qt.MouseButton.LeftButton)  # clicking the drop area opens the picker
+    assert form.paths["files"] == [first]
+    assert form.add_tile is not None and form.add_tile.accessibleName() == "Add More Images"
+    form.add_tile.clicked.emit()  # Add More appends instead of replacing
+    assert form.paths["files"] == [first, second]
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(second), QUrl.fromLocalFile(third)])
+    drop = QDropEvent(QPointF(20, 20), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    form.dropEvent(drop)  # drops add new files and skip ones already listed
+    assert form.paths["files"] == [first, second, third]
+    assert form.chip_box.tiles[-1] is form.add_tile
+    form.reject()
+
+
+def test_single_file_tools_offer_a_change_tile(window, tmp_path, monkeypatch):
+    import fitz
+    import toolboxdesktop.forms as forms
+    pdfs = []
+    for name in ("a.pdf", "b.pdf"):
+        path = tmp_path / name
+        with fitz.open() as doc:
+            doc.new_page()
+            doc.save(path)
+        pdfs.append(str(path))
+    monkeypatch.setattr(forms, "open_file", lambda parent, caption, filters: pdfs[1])
+    window.ingest_paths([pdfs[0]])
+    form = window.create_tool_dialog(tool("pdf_to_word"))
+    assert form.choose_button.text() == "Choose PDF"
+    assert form.add_tile.accessibleName() == "Change PDF"
+    form.add_tile.clicked.emit()
+    assert Path(form.paths["file"]) == Path(pdfs[1])
+    form.reject()

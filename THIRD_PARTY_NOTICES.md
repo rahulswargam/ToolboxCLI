@@ -1,4 +1,4 @@
-Rahul's Toolbox 3.4.3
+Rahul's Toolbox 3.4.4
 ====================
 
 Application source: Copyright Rahul Swargam, MIT (see LICENSE).
@@ -28,7 +28,7 @@ Major runtime components:
 
 Dependency license files are included under _internal/assets/licenses.
 Application source and build scripts are provided in the accompanying
-RahulsToolbox-3.4.3-Source.zip. Component upstream projects provide their
+RahulsToolbox-3.4.4-Source.zip. Component upstream projects provide their
 respective source distributions. Keep all notices with redistributed builds.
 
 This installer is unsigned. No application signing certificate is included.
