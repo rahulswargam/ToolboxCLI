@@ -8,28 +8,34 @@ Sans type, searchable tool cards, favorites, recent activity, background
 processing and a configurable output folder. Files never leave your PC. The
 original terminal application is also available (documented below).
 
-**What's new in 3.4.0**
+**What's new in 3.4.1**
+
+* **Files in columns:** the files you choose appear as preview tiles in a grid,
+  about four across at the default window size, more when maximized and fewer
+  in a narrow window, with spare space shared evenly between columns.
+* **Bigger previews:** each tile shows a large thumbnail, the file name and
+  size; with several files, a corner ✕ removes one before you run the tool.
+* **Tidier names:** long file names end in "…" instead of being cut off.
+
+**Introduced in 3.4.0**
 
 * **Google look:** Google's blue, red, yellow and green on light or dark
   surfaces, Google Sans type, a color per tool category and a four-color logo.
 * **Motion:** an animated drop zone, cards that fade in one after another, a
   sliding navigation highlight and hover accents, with **Settings → Motion**
   to switch to still frames on older PCs.
-* **Clearer tool windows:** your files appear as cards with thumbnails, size and
-  DPI have quick presets, and the run button names the job, such as
-  **Compress Image** for one file or **Compress Images** for several.
+* **Clearer tool windows:** size and DPI have quick presets, and the run
+  button names the job, such as **Compress Image** for one file or
+  **Compress Images** for several.
 * **One window at a time:** progress shows inside the tool window as a
   four-color ring with a percentage. When the job succeeds, the window closes
   and the dashboard shows a notice with **Open Folder**.
 * **Desktop first:** file pickers open on your Desktop.
 * **Title Case** for headings, buttons, navigation and field labels.
 
-**3.4.1** shows the files you choose as preview tiles in columns that adapt
-to the window width, instead of a single list. See the
-[3.4.1 notes](docs/releases/v3.4.1.md).
-
-Download it from the [v3.4.1 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.1)
-or read the [3.4.0 release notes](docs/releases/v3.4.0.md).
+Download it from the [v3.4.1 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.1),
+or read the [3.4.1](docs/releases/v3.4.1.md) and
+[3.4.0](docs/releases/v3.4.0.md) release notes.
 
 ### Workspace, themes and file suggestions
 
@@ -91,6 +97,14 @@ window closes and the dashboard shows a notice with **Open Folder**. The run
 button names the job, such as **Compress Image** or **Compress Images**. File
 pickers open on the Desktop. In **Settings → Motion**, choose **Full Motion**,
 **Reduced Motion**, or **Auto**, which reduces motion on 1–2 core PCs.
+
+Since 3.4.1, a tool window shows the files you choose as preview tiles in
+columns that adapt to the window width: about four across at the default size,
+more when maximized and fewer when narrow, with spare width shared evenly.
+Each tile shows a thumbnail, the file name and size; with several files, a
+corner ✕ removes one from the list. Long names end in "…"; hover a tile to
+see its full path. You can also drop files onto the tool window to replace
+the selection.
 
 Preferences are generated at `%APPDATA%\RahulsToolbox\settings\preferences.json`.
 The Settings screen includes an **Open Settings Folder** button. This folder
