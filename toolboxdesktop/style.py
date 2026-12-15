@@ -109,7 +109,10 @@ QFrame#dropzone[filled="true"] { border: 1.5px solid $border; }
 QFrame#card, QFrame#settingCard, QFrame#panel { background: $surface; border: 1px solid $border; border-radius: 20px; }
 QFrame#card:hover { border-color: $strong; background: $surface; }
 QFrame#card:focus { border: 2px solid $primary; }
-QFrame#fileChip { background: $raised; border: none; border-radius: 14px; }
+QFrame#fileChip { background: $raised; border: 1px solid transparent; border-radius: 16px; }
+QFrame#fileChip:hover { border-color: $strong; }
+QPushButton#tileRemove { background: $surface; color: $text; border: 1px solid $border; border-radius: 14px; padding: 0; font-size: 12px; }
+QPushButton#tileRemove:hover { background: $red_bg; color: $red; border-color: $red; }
 QFrame#emptyFiles { background: $raised; border: 1.5px dashed $strong; border-radius: 16px; }
 QFrame#emptyFiles[dragging="true"] { background: $blue_bg; border-color: $blue; }
 QFrame#toast { background: $surface; border: 1px solid $border; border-radius: 18px; }

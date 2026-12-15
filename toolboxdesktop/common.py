@@ -73,11 +73,11 @@ class ElidedLabel(QLabel):
 
     def setText(self, text):
         self.full_text = str(text)
-        super().setText(self.fontMetrics().elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, max(20, self.width())))
+        super().setText(self.fontMetrics().elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, max(20, self.contentsRect().width())))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        QLabel.setText(self, self.fontMetrics().elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, max(20, self.width())))
+        QLabel.setText(self, self.fontMetrics().elidedText(self.full_text, Qt.TextElideMode.ElideMiddle, max(20, self.contentsRect().width())))
 
     def minimumSizeHint(self):
         return QSize(0, super().minimumSizeHint().height())

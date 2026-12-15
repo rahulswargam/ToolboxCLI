@@ -2,10 +2,10 @@
 from pathlib import Path
 from fnmatch import fnmatch
 
-from PySide6.QtCore import Qt, QTimer, QRectF
+from PySide6.QtCore import Qt, QTimer, QRectF, QSize
 from PySide6.QtGui import QImageReader, QPixmap, QPainter, QPainterPath
-from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QComboBox, QMessageBox,
-                               QScrollArea, QWidget, QFrame, QStackedWidget, QButtonGroup, QSizePolicy)
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLayout, QLineEdit, QComboBox, QMessageBox,
+                               QScrollArea, QWidget, QFrame, QStackedWidget, QButtonGroup)
 from toolboxcli.data.catalog import find_tool
 from toolboxcli.core.runners import RUNNERS, Step, Progress, Log, Done
 from toolboxcli.core.platform import OUTPUT_ROOT, unique_path
@@ -35,25 +35,26 @@ def readable_size(size):
         size /= 1024
 
 
-def thumbnail(path, size=44):
-    """A fast, rounded square preview; JPEG decoding is scaled down while reading."""
+def thumbnail(path, width=44, height=None, radius=11):
+    """A fast, rounded preview cropped to fill; JPEG decoding is scaled down while reading."""
+    height = height or width
+    w, h = width * 2, height * 2
     reader = QImageReader(str(path))
     reader.setAutoTransform(True)
     source = reader.size()
     if source.isValid():
-        reader.setScaledSize(source.scaled(size * 2, size * 2, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+        reader.setScaledSize(source.scaled(w, h, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
     image = reader.read()
     if image.isNull():
         return None
-    side = min(image.width(), image.height())
-    image = image.copy((image.width() - side) // 2, (image.height() - side) // 2, side, side).scaled(
-        size * 2, size * 2, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    pix = QPixmap(size * 2, size * 2)
+    image = image.scaled(w, h, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+    image = image.copy((image.width() - w) // 2, (image.height() - h) // 2, w, h)
+    pix = QPixmap(w, h)
     pix.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     clip = QPainterPath()
-    clip.addRoundedRect(QRectF(0, 0, size * 2, size * 2), 22, 22)
+    clip.addRoundedRect(QRectF(0, 0, w, h), radius * 2, radius * 2)
     painter.setClipPath(clip)
     painter.drawImage(0, 0, image)
     painter.end()
@@ -61,27 +62,31 @@ def thumbnail(path, size=44):
     return pix
 
 
-class FileChip(QFrame):
+class FileTile(QFrame):
+    """One selected file: a large preview with its name and size underneath."""
+    WIDTH, PREVIEW_HEIGHT = 168, 118
+
     def __init__(self, path, tone, on_remove=None):
         super().__init__()
         self.path = Path(path)
         self.setObjectName("fileChip")
-        row = QHBoxLayout(self)
-        row.setContentsMargins(10, 8, 8, 8)
-        row.setSpacing(12)
+        self.setFixedWidth(self.WIDTH)
+        self.setToolTip(str(self.path))
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 8, 8, 10)
+        column.setSpacing(6)
+        inner = self.WIDTH - 16
         self.thumb = label("", "iconChip")
-        self.thumb.setFixedSize(44, 44)
+        self.thumb.setFixedSize(inner, self.PREVIEW_HEIGHT)
         self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.thumb.setProperty("tone", tone)
         kind = "folder" if self.path.is_dir() else ("file" if self.path.suffix.lower() == ".pdf" else "image")
-        self.thumb.setPixmap(sharp_pixmap(icon(kind, 44, palette()[tone], 2.4), 22))
-        row.addWidget(self.thumb)
-        text = QVBoxLayout()
-        text.setSpacing(1)
+        self.thumb.setPixmap(sharp_pixmap(icon(kind, 72, palette()[tone], 2.2), 36))
+        column.addWidget(self.thumb)
         name = ElidedLabel(self.path.name or str(self.path))
         name.setObjectName("fieldLabel")
-        name.setToolTip(str(self.path))
-        text.addWidget(name)
+        name.setContentsMargins(4, 2, 4, 0)
+        column.addWidget(name)
         if self.path.is_dir():
             meta = str(self.path.parent)
         else:
@@ -91,20 +96,101 @@ class FileChip(QFrame):
                 meta = self.path.suffix.lstrip(".").upper()
         detail = ElidedLabel(meta)
         detail.setObjectName("muted")
-        text.addWidget(detail)
-        row.addLayout(text, 1)
+        detail.setContentsMargins(4, 0, 4, 0)
+        column.addWidget(detail)
+        self.remove_button = None
         if on_remove:
+            # Floats over the preview's top-right corner.
             remove = button("✕", lambda: on_remove(str(self.path)))
-            remove.setObjectName("iconButton")
+            remove.setParent(self)
+            remove.setObjectName("tileRemove")
             remove.setFixedSize(28, 28)
             remove.setToolTip("Remove From List")
-            row.addWidget(remove)
+            remove.move(self.WIDTH - 8 - 28 - 6, 8 + 6)
+            remove.raise_()
+            self.remove_button = remove
 
     def load_thumbnail(self):
-        pix = thumbnail(self.path)
+        pix = thumbnail(self.path, self.thumb.width(), self.thumb.height(), 10)
         if pix is not None:
             self.thumb.setPixmap(pix)
             self.thumb.setStyleSheet("background: transparent;")
+
+
+class FileGrid(QWidget):
+    """Lays file tiles out in as many columns as the width allows."""
+    SPACING = 12
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("transparent")
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(self.SPACING)
+        self.grid.setAlignment(Qt.AlignmentFlag.AlignTop)
+        # The grid must not pin its widest arrangement as a minimum, or columns never shrink.
+        self.grid.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        self.tiles = []
+        self.footer = None
+        self.columns = 0
+
+    def set_tiles(self, tiles, footer=None):
+        while self.grid.count():
+            item = self.grid.takeAt(0)
+            if item.widget():
+                item.widget().hide()
+                item.widget().deleteLater()
+        self.tiles, self.footer = list(tiles), footer
+        self.columns = 0
+        self.reflow()
+
+    def column_count(self):
+        width = self.width() if self.width() > 0 else 4 * (FileTile.WIDTH + self.SPACING)
+        return max(1, (width + self.SPACING) // (FileTile.WIDTH + self.SPACING))
+
+    def reflow(self):
+        columns = self.column_count()
+        if columns == self.columns:
+            return
+        self.columns = columns
+        for widget in self.tiles + ([self.footer] if self.footer else []):
+            self.grid.removeWidget(widget)
+        # A full row spreads its spare width evenly between tiles; a short list stays on the left.
+        justify = len(self.tiles) >= columns
+        cell = Qt.AlignmentFlag.AlignHCenter if justify else Qt.AlignmentFlag.AlignLeft
+        for index, tile in enumerate(self.tiles):
+            self.grid.addWidget(tile, index // columns, index % columns, cell)
+            tile.show()
+        for column in range(max(columns, self.grid.columnCount())):
+            self.grid.setColumnStretch(column, 1 if justify and column < columns else 0)
+        if not justify:
+            self.grid.setColumnStretch(columns, 1)
+        if self.footer:
+            rows = (len(self.tiles) + columns - 1) // columns
+            self.grid.addWidget(self.footer, rows, 0, 1, columns)
+            self.footer.show()
+        self.updateGeometry()
+
+    def content_height(self):
+        if not self.tiles:
+            return 0
+        columns = max(1, self.columns or self.column_count())
+        rows = (len(self.tiles) + columns - 1) // columns
+        height = rows * self.tiles[0].sizeHint().height() + (rows - 1) * self.SPACING
+        if self.footer:
+            height += self.SPACING + self.footer.sizeHint().height()
+        return height
+
+    def minimumSizeHint(self):
+        return QSize(FileTile.WIDTH, self.content_height())
+
+    def sizeHint(self):
+        columns = max(1, self.columns or self.column_count())
+        return QSize(columns * (FileTile.WIDTH + self.SPACING) - self.SPACING, self.content_height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.reflow()
 
 
 class ToolForm(QDialog):
@@ -227,11 +313,7 @@ class ToolForm(QDialog):
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_layout.addWidget(hint)
         layout.addWidget(self.empty)
-        self.chip_box = QWidget()
-        self.chip_box.setObjectName("transparent")
-        self.chip_layout = QVBoxLayout(self.chip_box)
-        self.chip_layout.setContentsMargins(0, 0, 0, 0)
-        self.chip_layout.setSpacing(8)
+        self.chip_box = FileGrid()
         layout.addWidget(self.chip_box)
         if self.tool.key == "rename_by_date":
             layout.addWidget(label("This tool renames the original images in the selected folder and its subfolders.", "muted", True))
@@ -379,24 +461,18 @@ class ToolForm(QDialog):
         self.thumb_timer.stop()
         self.pending_thumbnails = []
         self.chips = []
-        while self.chip_layout.count():
-            item = self.chip_layout.takeAt(0)
-            if item.widget():
-                item.widget().hide()
-                item.widget().deleteLater()
         noun = "folder" if spec.kind == "folder" else ("PDF" if "pdf" in spec.prompt.lower() else "image")
         self.count_pill.setText(f"{count} {noun.upper()}{'S' if count != 1 else ''}" if count else "NONE YET")
         self.pick_button.setText(title_case(("Change " if count else "Choose ") + ("folder" if spec.kind == "folder" else "files" if spec.kind == "files" else "file")))
         self.empty.setVisible(count == 0)
         self.chip_box.setVisible(count > 0)
         for path in paths[:MAX_CHIPS]:
-            chip = FileChip(path, self.tone, self.remove_path if spec.kind == "files" and count > 1 else None)
-            self.chip_layout.addWidget(chip)
+            chip = FileTile(path, self.tone, self.remove_path if spec.kind == "files" and count > 1 else None)
             self.chips.append(chip)
             if Path(path).is_file() and Path(path).suffix.lower() != ".pdf":
                 self.pending_thumbnails.append(chip)
-        if count > MAX_CHIPS:
-            self.chip_layout.addWidget(label(f"And {count - MAX_CHIPS} more files", "muted"))
+        more = label(f"And {count - MAX_CHIPS} more files", "muted") if count > MAX_CHIPS else None
+        self.chip_box.set_tiles(self.chips, more)
         if animate:
             motion.stagger(self.chips, step=35, duration=260)
         if self.pending_thumbnails:

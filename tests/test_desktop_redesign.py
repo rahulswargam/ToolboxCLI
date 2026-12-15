@@ -96,3 +96,24 @@ def test_tool_runs_in_one_window_then_closes_to_a_toast(window, tmp_path):
         assert window.history[0][:2] == ["Compress Images", "Completed"]
     finally:
         motion.set_enabled(True)
+
+
+def test_selected_files_flow_into_columns(window, tmp_path):
+    form = window.create_tool_dialog(tool("compress_images"))
+    form.set_path(form.path_spec, [str(p) for p in images(tmp_path, 6)])
+    form.refresh_files()
+    form.resize(900, 700)
+    form.show()
+    for _ in range(5):
+        QApplication.processEvents()
+    tiles = form.chips
+    assert form.chip_box.columns >= 3
+    assert tiles[0].y() == tiles[1].y() == tiles[2].y()
+    assert tiles[0].x() < tiles[1].x() < tiles[2].x()
+    assert tiles[form.chip_box.columns].y() > tiles[0].y()
+    assert all(t.remove_button is not None for t in tiles)
+    form.resize(620, 700)
+    for _ in range(5):
+        QApplication.processEvents()
+    assert form.chip_box.columns < 4
+    form.reject()

@@ -22,7 +22,7 @@ body = ImageFont.truetype(str(font_root / "segoeui.ttf"), 21)
 art.text((32, 240), "RAHUL'S\nTOOLBOX", font=heading, fill="#ffffff", spacing=6)
 art.text((32, 365), "Your files.\nYour next move.", font=body, fill="#aaaaaa", spacing=9)
 art.line((32, 500, 275, 500), fill="#444444", width=2)
-art.text((32, 525), "DESKTOP EDITION\nv3.4.0", font=body, fill="#ffffff", spacing=8)
+art.text((32, 525), "DESKTOP EDITION\nv3.4.1", font=body, fill="#ffffff", spacing=8)
 wizard.save(root / "assets" / "wizard.bmp")
 # BMP cannot retain the rounded mark's alpha channel. Composite onto the
 # installer's white header and leave an inset so the logo never touches it.

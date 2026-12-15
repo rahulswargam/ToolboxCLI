@@ -1,6 +1,6 @@
 # 🧰 RAHUL'S TOOLBOX
 
-## Windows desktop application — v3.4.0
+## Windows desktop application — v3.4.1
 
 A native **Qt / PySide6 Windows desktop application** for everyday PDF, image
 and file tasks: sixteen local tools in a Google-colored dashboard with Google
@@ -24,8 +24,12 @@ original terminal application is also available (documented below).
 * **Desktop first:** file pickers open on your Desktop.
 * **Title Case** for headings, buttons, navigation and field labels.
 
-Download it from the [v3.4.0 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.0)
-or read the [release notes](docs/releases/v3.4.0.md).
+**3.4.1** shows the files you choose as preview tiles in columns that adapt
+to the window width, instead of a single list. See the
+[3.4.1 notes](docs/releases/v3.4.1.md).
+
+Download it from the [v3.4.1 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.1)
+or read the [3.4.0 release notes](docs/releases/v3.4.0.md).
 
 ### Workspace, themes and file suggestions
 
@@ -106,8 +110,8 @@ the original monochrome outline.
 
 ### Install on Windows 10 / 11 (64-bit)
 
-Download **RahulsToolbox-3.4.0-Setup.exe** from the
-[v3.4.0 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.0)
+Download **RahulsToolbox-3.4.1-Setup.exe** from the
+[v3.4.1 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.1)
 and follow the setup wizard.
 The installer bundles Python, Qt and the PDF/image libraries. No separate
 Python, pip, Office, Adobe Reader or network connection is needed at runtime.
@@ -163,7 +167,7 @@ powershell -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
 Outputs: `dist/RahulsToolbox/RahulsToolbox.exe`,
-`release/RahulsToolbox-3.4.0-Setup.exe` and the matching source ZIP.
+`release/RahulsToolbox-3.4.1-Setup.exe` and the matching source ZIP.
 Keep the entire portable `dist/RahulsToolbox` folder together.
 Build scripts use PyInstaller and Inno Setup; dependency versions are recorded
 in `requirements-desktop.lock.txt`. Third-party notices and collected license
@@ -179,12 +183,12 @@ for the original tools. `packaging/` contains reproducible build scripts.
 ### Branches and releases
 
 `dev` is the integration branch. Tested releases are promoted to `prod` and
-tagged with their version, such as `v3.4.0`. GitHub Releases carry the Windows
+tagged with their version, such as `v3.4.1`. GitHub Releases carry the Windows
 installer, matching source archive and SHA-256 checksums. Generated builds,
 virtual environments, local settings, downloaded QA documents and test caches
 are excluded from Git.
 
-See [the v3.4.0 release notes](docs/releases/v3.4.0.md) and
+See [the v3.4.1 release notes](docs/releases/v3.4.1.md) and
 [form-filling research](docs/form-filling-research.md).
 
 ---
