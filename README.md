@@ -1,6 +1,6 @@
 # 🧰 RAHUL'S TOOLBOX
 
-## Windows desktop application — v3.4.2
+## Windows desktop application — v3.4.3
 
 A native **Qt / PySide6 Windows desktop application** for everyday PDF, image
 and file tasks: sixteen local tools in a Google-colored dashboard with Google
@@ -8,14 +8,19 @@ Sans type, searchable tool cards, favorites, recent activity, background
 processing and a configurable output folder. Files never leave your PC. The
 original terminal application is also available (documented below).
 
-**What's new in 3.4.2**
+**What's new in 3.4.3**
+
+* **Familiar text:** headings, card titles and labels are back to the lighter
+  weight and gray from before 3.4.2, while card descriptions stay smaller and
+  lighter.
+
+**Added in 3.4.2**
 
 * **Opens maximized** so the whole dashboard is in view.
 * **Compact cards:** shorter, narrower tool cards, four or five across in a
   maximized window, with short, plain descriptions. Two tools have simpler names:
   **Rename Image File Names** and **Find Duplicates**.
-* **Crisper text:** semibold headings and titles, clearer secondary text, and
-  lighter card descriptions.
+* **Lighter descriptions:** card descriptions use smaller, softer text.
 * **Sounds:** a short chime plays when a job finishes and a soft tone if it
   can't. Turn them off or play a preview in **Settings → Sounds**.
 * **Logo fix:** after updating, desktop and Start menu shortcuts show the
@@ -46,9 +51,9 @@ original terminal application is also available (documented below).
 * **Desktop first:** file pickers open on your Desktop.
 * **Title Case** for headings, buttons, navigation and field labels.
 
-Download it from the [v3.4.2 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.2),
-or read the [3.4.2](docs/releases/v3.4.2.md), [3.4.1](docs/releases/v3.4.1.md)
-and [3.4.0](docs/releases/v3.4.0.md) release notes.
+Download it from the [v3.4.3 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.3),
+or read the [3.4.3](docs/releases/v3.4.3.md), [3.4.2](docs/releases/v3.4.2.md),
+[3.4.1](docs/releases/v3.4.1.md) and [3.4.0](docs/releases/v3.4.0.md) release notes.
 
 ### Workspace, themes and file suggestions
 
@@ -143,8 +148,8 @@ the original monochrome outline.
 
 ### Install on Windows 10 / 11 (64-bit)
 
-Download **RahulsToolbox-3.4.2-Setup.exe** from the
-[v3.4.2 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.2)
+Download **RahulsToolbox-3.4.3-Setup.exe** from the
+[v3.4.3 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.3)
 and follow the setup wizard.
 The installer bundles Python, Qt and the PDF/image libraries. No separate
 Python, pip, Office, Adobe Reader or network connection is needed at runtime.
@@ -200,7 +205,7 @@ powershell -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
 Outputs: `dist/RahulsToolbox/RahulsToolbox.exe`,
-`release/RahulsToolbox-3.4.2-Setup.exe` and the matching source ZIP.
+`release/RahulsToolbox-3.4.3-Setup.exe` and the matching source ZIP.
 Keep the entire portable `dist/RahulsToolbox` folder together.
 Build scripts use PyInstaller and Inno Setup; dependency versions are recorded
 in `requirements-desktop.lock.txt`. Third-party notices and collected license
@@ -216,12 +221,12 @@ for the original tools. `packaging/` contains reproducible build scripts.
 ### Branches and releases
 
 `dev` is the integration branch. Tested releases are promoted to `prod` and
-tagged with their version, such as `v3.4.2`. GitHub Releases carry the Windows
+tagged with their version, such as `v3.4.3`. GitHub Releases carry the Windows
 installer, matching source archive and SHA-256 checksums. Generated builds,
 virtual environments, local settings, downloaded QA documents and test caches
 are excluded from Git.
 
-See [the v3.4.2 release notes](docs/releases/v3.4.2.md) and
+See [the v3.4.3 release notes](docs/releases/v3.4.3.md) and
 [form-filling research](docs/form-filling-research.md).
 
 ---

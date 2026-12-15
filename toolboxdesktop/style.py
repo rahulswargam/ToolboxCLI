@@ -11,14 +11,14 @@ GOOGLE = ("blue", "red", "yellow", "green")
 PALETTES = {
     "light": dict(
         bg="#f8fafd", surface="#ffffff", raised="#f0f4f9", hover="#e9eef6", border="#dde3ea", strong="#c4c7c5",
-        text="#1f1f1f", muted="#444746", soft="#5f6368", inverse="#ffffff",
+        text="#1f1f1f", muted="#5f6368", soft="#5f6368", inverse="#ffffff",
         primary="#0b57d0", primary_hover="#0842a0", container="#d3e3fd", on_container="#041e49",
         blue="#1a73e8", red="#d93025", yellow="#f9ab00", green="#188038",
         blue_bg="#e8f0fe", red_bg="#fce8e6", yellow_bg="#fef7e0", green_bg="#e6f4ea",
     ),
     "dark": dict(
         bg="#131314", surface="#1e1f20", raised="#282a2c", hover="#333537", border="#3c4043", strong="#5f6368",
-        text="#e8eaed", muted="#c4c7c5", soft="#aeb3b8", inverse="#062e6f",
+        text="#e3e3e3", muted="#a8adb3", soft="#a8adb3", inverse="#062e6f",
         primary="#a8c7fa", primary_hover="#d3e3fd", container="#004a77", on_container="#c2e7ff",
         blue="#8ab4f8", red="#f28b82", yellow="#fdd663", green="#81c995",
         blue_bg="#1f2d45", red_bg="#3c2526", yellow_bg="#3a321b", green_bg="#1d3325",
@@ -80,15 +80,15 @@ QMainWindow, QDialog, QWidget#page, QWidget#dialogPage { background: $bg; }
 QFrame#sidebar { background: $surface; border-right: 1px solid $border; }
 QFrame#navIndicator { background: $container; border-radius: 20px; }
 QLabel#brand { font-size: 22px; font-weight: 700; }
-QLabel#eyebrow { color: $muted; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; }
-QLabel#accentEyebrow { color: $primary; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; }
-QLabel#title { font-size: 32px; font-weight: 600; }
+QLabel#eyebrow { color: $muted; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; }
+QLabel#accentEyebrow { color: $primary; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
+QLabel#title { font-size: 32px; font-weight: 500; }
 QLabel#subtitle { color: $muted; font-size: 14px; }
-QLabel#section { font-size: 18px; font-weight: 600; }
+QLabel#section { font-size: 18px; font-weight: 500; }
 QLabel#muted { color: $muted; }
-QLabel#fieldLabel { font-size: 13px; font-weight: 600; }
+QLabel#fieldLabel { font-size: 13px; font-weight: 500; }
 QLabel#badge { background: $raised; color: $muted; border: 1px solid $border; border-radius: 17px; padding: 5px 14px; font-size: 12px; font-weight: 500; }
-QLabel#statusTitle { font-size: 22px; font-weight: 600; }
+QLabel#statusTitle { font-size: 22px; font-weight: 500; }
 QLabel#percent { font-size: 13px; color: $muted; font-weight: 500; }
 QLabel#mono { font-family: '$mono'; color: $muted; font-size: 12px; }
 
@@ -118,7 +118,7 @@ QFrame#emptyFiles { background: $raised; border: 1.5px dashed $strong; border-ra
 QFrame#emptyFiles[dragging="true"] { background: $blue_bg; border-color: $blue; }
 QFrame#toast { background: $surface; border: 1px solid $border; border-radius: 18px; }
 QFrame#errorBox { background: $red_bg; border-radius: 14px; }
-QLabel#cardTitle { font-size: 15px; font-weight: 600; }
+QLabel#cardTitle { font-size: 16px; font-weight: 500; }
 QLabel#cardDescription { color: $soft; font-size: 12px; }
 
 QPushButton { background: $surface; color: $primary; border: 1px solid $strong; border-radius: 18px; padding: 8px 18px; font-weight: 500; }
