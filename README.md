@@ -2,10 +2,30 @@
 
 ## Windows desktop application — v3.4.0
 
-The project now includes a native **Qt / PySide6 Windows desktop application**
-with a Google-colored dashboard, Google Sans type, motion, custom icons, searchable tool cards, favorites, recent
-activity, background processing, native file dialogs and configurable output.
-The original terminal application is also available (documented below).
+A native **Qt / PySide6 Windows desktop application** for everyday PDF, image
+and file tasks: sixteen local tools in a Google-colored dashboard with Google
+Sans type, searchable tool cards, favorites, recent activity, background
+processing and a configurable output folder. Files never leave your PC. The
+original terminal application is also available (documented below).
+
+**What's new in 3.4.0**
+
+* **Google look:** Google's blue, red, yellow and green on light or dark
+  surfaces, Google Sans type, a color per tool category and a four-color logo.
+* **Motion:** an animated drop zone, cards that fade in one after another, a
+  sliding navigation highlight and hover accents, with **Settings → Motion**
+  to switch to still frames on older PCs.
+* **Clearer tool windows:** your files appear as cards with thumbnails, size and
+  DPI have quick presets, and the run button names the job, such as
+  **Compress Image** for one file or **Compress Images** for several.
+* **One window at a time:** progress shows inside the tool window as a
+  four-color ring with a percentage. When the job succeeds, the window closes
+  and the dashboard shows a notice with **Open Folder**.
+* **Desktop first:** file pickers open on your Desktop.
+* **Title Case** for headings, buttons, navigation and field labels.
+
+Download it from the [v3.4.0 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.0)
+or read the [release notes](docs/releases/v3.4.0.md).
 
 ### Workspace, themes and file suggestions
 
@@ -69,11 +89,11 @@ pickers open on the Desktop. In **Settings → Motion**, choose **Full Motion**,
 **Reduced Motion**, or **Auto**, which reduces motion on 1–2 core PCs.
 
 Preferences are generated at `%APPDATA%\RahulsToolbox\settings\preferences.json`.
-The Settings screen includes an **Open settings folder** button. This folder
-stores the theme, output location, favorites and local activity; preferences
+The Settings screen includes an **Open Settings Folder** button. This folder
+stores the theme, motion level, output location, favorites and local activity; preferences
 from the original desktop registry settings are migrated on first launch.
 
-Use **Choose files**, **Choose folder**, or drag local files onto the dashboard.
+Use **Choose Files**, **Choose Folder**, or drag local files onto the dashboard.
 The dashboard suggests compatible tools: a PDF exposes PDF actions, multiple
 PDFs offer merging, JPG/PNG images offer compression and PDF creation, and a
 folder offers duplicate cleanup and image renaming. Opening a suggested tool
