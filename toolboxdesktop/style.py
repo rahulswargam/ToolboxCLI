@@ -11,14 +11,14 @@ GOOGLE = ("blue", "red", "yellow", "green")
 PALETTES = {
     "light": dict(
         bg="#f8fafd", surface="#ffffff", raised="#f0f4f9", hover="#e9eef6", border="#dde3ea", strong="#c4c7c5",
-        text="#1f1f1f", muted="#5f6368", inverse="#ffffff",
+        text="#1f1f1f", muted="#444746", soft="#5f6368", inverse="#ffffff",
         primary="#0b57d0", primary_hover="#0842a0", container="#d3e3fd", on_container="#041e49",
         blue="#1a73e8", red="#d93025", yellow="#f9ab00", green="#188038",
         blue_bg="#e8f0fe", red_bg="#fce8e6", yellow_bg="#fef7e0", green_bg="#e6f4ea",
     ),
     "dark": dict(
         bg="#131314", surface="#1e1f20", raised="#282a2c", hover="#333537", border="#3c4043", strong="#5f6368",
-        text="#e3e3e3", muted="#a8adb3", inverse="#062e6f",
+        text="#e8eaed", muted="#c4c7c5", soft="#aeb3b8", inverse="#062e6f",
         primary="#a8c7fa", primary_hover="#d3e3fd", container="#004a77", on_container="#c2e7ff",
         blue="#8ab4f8", red="#f28b82", yellow="#fdd663", green="#81c995",
         blue_bg="#1f2d45", red_bg="#3c2526", yellow_bg="#3a321b", green_bg="#1d3325",
@@ -80,15 +80,15 @@ QMainWindow, QDialog, QWidget#page, QWidget#dialogPage { background: $bg; }
 QFrame#sidebar { background: $surface; border-right: 1px solid $border; }
 QFrame#navIndicator { background: $container; border-radius: 20px; }
 QLabel#brand { font-size: 22px; font-weight: 700; }
-QLabel#eyebrow { color: $muted; font-size: 10px; font-weight: 500; letter-spacing: 1.4px; }
-QLabel#accentEyebrow { color: $primary; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
-QLabel#title { font-size: 32px; font-weight: 500; }
+QLabel#eyebrow { color: $muted; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; }
+QLabel#accentEyebrow { color: $primary; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; }
+QLabel#title { font-size: 32px; font-weight: 600; }
 QLabel#subtitle { color: $muted; font-size: 14px; }
-QLabel#section { font-size: 18px; font-weight: 500; }
+QLabel#section { font-size: 18px; font-weight: 600; }
 QLabel#muted { color: $muted; }
-QLabel#fieldLabel { font-size: 13px; font-weight: 500; }
+QLabel#fieldLabel { font-size: 13px; font-weight: 600; }
 QLabel#badge { background: $raised; color: $muted; border: 1px solid $border; border-radius: 17px; padding: 5px 14px; font-size: 12px; font-weight: 500; }
-QLabel#statusTitle { font-size: 22px; font-weight: 500; }
+QLabel#statusTitle { font-size: 22px; font-weight: 600; }
 QLabel#percent { font-size: 13px; color: $muted; font-weight: 500; }
 QLabel#mono { font-family: '$mono'; color: $muted; font-size: 12px; }
 
@@ -106,7 +106,8 @@ QLabel#iconChip[tone="yellow"] { background: $yellow_bg; }
 QFrame#dropzone { background: $surface; border: 1.5px dashed $strong; border-radius: 24px; }
 QFrame#dropzone[dragging="true"] { background: $blue_bg; border: 2px solid $blue; }
 QFrame#dropzone[filled="true"] { border: 1.5px solid $border; }
-QFrame#card, QFrame#settingCard, QFrame#panel { background: $surface; border: 1px solid $border; border-radius: 20px; }
+QFrame#card { background: $surface; border: 1px solid $border; border-radius: 16px; }
+QFrame#settingCard, QFrame#panel { background: $surface; border: 1px solid $border; border-radius: 20px; }
 QFrame#card:hover { border-color: $strong; background: $surface; }
 QFrame#card:focus { border: 2px solid $primary; }
 QFrame#fileChip { background: $raised; border: 1px solid transparent; border-radius: 16px; }
@@ -117,8 +118,8 @@ QFrame#emptyFiles { background: $raised; border: 1.5px dashed $strong; border-ra
 QFrame#emptyFiles[dragging="true"] { background: $blue_bg; border-color: $blue; }
 QFrame#toast { background: $surface; border: 1px solid $border; border-radius: 18px; }
 QFrame#errorBox { background: $red_bg; border-radius: 14px; }
-QLabel#cardTitle { font-size: 16px; font-weight: 500; }
-QLabel#cardDescription { color: $muted; }
+QLabel#cardTitle { font-size: 15px; font-weight: 600; }
+QLabel#cardDescription { color: $soft; font-size: 12px; }
 
 QPushButton { background: $surface; color: $primary; border: 1px solid $strong; border-radius: 18px; padding: 8px 18px; font-weight: 500; }
 QPushButton:hover { background: $blue_bg; border-color: $primary; }
@@ -132,7 +133,7 @@ QPushButton#primary:disabled { color: $muted; background: $raised; }
 QPushButton#hero { color: $inverse; background: $primary; border: none; border-radius: 24px; font-size: 15px; font-weight: 500; padding: 12px 28px; }
 QPushButton#hero:hover { background: $primary_hover; }
 QPushButton#hero:disabled { color: $muted; background: $raised; }
-QPushButton#favorite { background: transparent; border: none; border-radius: 16px; padding: 0; font-size: 20px; color: $muted; }
+QPushButton#favorite { background: transparent; border: none; border-radius: 14px; padding: 0; font-size: 18px; color: $muted; }
 QPushButton#favorite:hover { background: $yellow_bg; color: $yellow; }
 QPushButton#favorite[active="true"] { color: $yellow; }
 QPushButton#cardAction { background: transparent; border: none; border-radius: 15px; padding: 0 12px; color: $primary; text-align: right; }

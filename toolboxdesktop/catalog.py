@@ -14,17 +14,38 @@ class DesktopTool:
 ICONS = {"compress_images": "image", "images_to_pdf": "image", "rename_by_date": "folder",
          "pdf_to_jpg": "image", "pdf_to_word": "file", "unlock_pdf": "lock",
          "lock_pdf": "lock", "resize_pdf": "compress", "find_duplicates": "copy"}
-TOOLS = [DesktopTool(t.key, "Compress PDF" if t.key == "resize_pdf" else t.label,
-                     "Optimize your PDF and recompress images toward a target file size." if t.key == "resize_pdf" else t.description,
-                     c.name, ICONS[t.key]) for c in CATALOG for t in c.tools]
+# Desktop names that differ from the terminal app's catalog.
+NAMES = {"resize_pdf": "Compress PDF", "rename_by_date": "Rename Image File Names",
+         "find_duplicates": "Find Duplicates"}
+# Short, plain descriptions for the dashboard cards and tool windows.
+DESCRIPTIONS = {
+    "compress_images": "Shrink images to a size you choose.",
+    "images_to_pdf": "Turn images into one PDF or several.",
+    "rename_by_date": "Rename photos in the order they were taken.",
+    "pdf_to_jpg": "Save each PDF page as a JPG image.",
+    "pdf_to_word": "Turn a PDF into an editable Word file.",
+    "unlock_pdf": "Remove the password from a PDF you can open.",
+    "lock_pdf": "Protect a PDF with a password.",
+    "resize_pdf": "Shrink a PDF to a size you choose.",
+    "find_duplicates": "List duplicate files in a folder.",
+    "fill_pdf": "Type into PDF forms and sign them.",
+    "merge_pdf": "Combine PDFs in the order you want.",
+    "sign_pdf": "Add your signature to a PDF.",
+    "rotate_pdf": "Turn PDF pages the right way round.",
+    "organize_pdf": "Drag pages into a new order.",
+    "remove_pages": "Delete the pages you don't need.",
+    "remove_duplicates": "Move duplicate copies to the Recycle Bin.",
+}
+TOOLS = [DesktopTool(t.key, NAMES.get(t.key, t.label), DESCRIPTIONS[t.key], c.name, ICONS[t.key])
+         for c in CATALOG for t in c.tools]
 TOOLS += [
-    DesktopTool("fill_pdf", "Fill PDF Forms", "Detect blanks and character boxes, type directly into fields, and sign your forms.", "PDF Tools", "pen"),
-    DesktopTool("merge_pdf", "Merge PDF", "Bring multiple documents together in your preferred order.", "PDF Tools", "merge"),
-    DesktopTool("sign_pdf", "Sign PDF", "Place a PNG signature or a handwritten-style name on a page.", "PDF Tools", "pen"),
-    DesktopTool("rotate_pdf", "Rotate PDF", "Preview pages and turn them 90, 180 or 270 degrees.", "PDF Tools", "rotate"),
-    DesktopTool("organize_pdf", "Organize PDF", "Drag page thumbnails to rearrange your document.", "PDF Tools", "grid"),
-    DesktopTool("remove_pages", "Remove Pages", "Select unwanted pages and save a clean copy.", "PDF Tools", "remove"),
-    DesktopTool("remove_duplicates", "Remove Duplicate Files", "Review identical files and send selected copies to the Recycle Bin.", "File Management", "copy"),
+    DesktopTool("fill_pdf", "Fill PDF Forms", DESCRIPTIONS["fill_pdf"], "PDF Tools", "pen"),
+    DesktopTool("merge_pdf", "Merge PDF", DESCRIPTIONS["merge_pdf"], "PDF Tools", "merge"),
+    DesktopTool("sign_pdf", "Sign PDF", DESCRIPTIONS["sign_pdf"], "PDF Tools", "pen"),
+    DesktopTool("rotate_pdf", "Rotate PDF", DESCRIPTIONS["rotate_pdf"], "PDF Tools", "rotate"),
+    DesktopTool("organize_pdf", "Organize PDF", DESCRIPTIONS["organize_pdf"], "PDF Tools", "grid"),
+    DesktopTool("remove_pages", "Remove Pages", DESCRIPTIONS["remove_pages"], "PDF Tools", "remove"),
+    DesktopTool("remove_duplicates", "Remove Duplicate Files", DESCRIPTIONS["remove_duplicates"], "File Management", "copy"),
 ]
 
 

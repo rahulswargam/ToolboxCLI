@@ -18,11 +18,13 @@ from .intake import DropZone, selection_kind, recommended_keys
 from .forms import ToolForm
 from .pdf_editor import PdfEditor
 from .duplicates import DuplicateDialog
-from .cards import ToolCard, sharp_pixmap, tone_pill, set_tone
+from .cards import ToolCard, sharp_pixmap, tone_pill, set_tone, CARD_MIN_WIDTH
 from .pdf_workspace import PdfWorkspace
-from . import motion, __version__
+from . import motion, sound, __version__
 
 VERSION = __version__
+MAX_COLUMNS = 5
+GRID_SPACING = 14
 KIND_STYLE = {"pdf": ("file", "red", "PDF WORKSPACE"), "images": ("image", "blue", "IMAGE WORKSPACE"),
               "folder": ("folder", "green", "FOLDER WORKSPACE"), "unsupported": ("alert", "yellow", "REVIEW YOUR SELECTION"),
               "none": ("upload", "blue", "START WITH A FILE")}
@@ -37,6 +39,7 @@ class MainWindow(QMainWindow):
         if self.motion_mode not in ("auto", "full", "reduced"):
             self.motion_mode = "auto"
         motion.set_enabled(self.resolved_motion() == "full")
+        sound.prepare(self.settings.folder.parent / "sounds", self.settings.value("sounds", True) is not False)
         self.active_theme = self.theme_mode if self.theme_mode != "auto" else system_theme(QApplication.instance())
         apply_theme(QApplication.instance(), self.active_theme)
         self.setWindowTitle("Rahul's Toolbox")
@@ -256,7 +259,7 @@ class MainWindow(QMainWindow):
         self.cards.setObjectName("transparent")
         self.grid = QGridLayout(self.cards)
         self.grid.setContentsMargins(2, 2, 12, 10)
-        self.grid.setSpacing(16)
+        self.grid.setSpacing(GRID_SPACING)
         self.grid.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.grid.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.tools_scroll.setWidget(self.cards)
@@ -355,7 +358,7 @@ class MainWindow(QMainWindow):
         motion.stagger(self.card_widgets, step=28, duration=300)
         if not tools:
             message = "No compatible tools for this selection. Choose PDFs, JPG/PNG images, or a folder." if self.selected_paths else "No tools found. Try another search or add some favorites."
-            self.grid.addWidget(label(message, "muted", True), 0, 0, 1, 3)
+            self.grid.addWidget(label(message, "muted", True), 0, 0, 1, MAX_COLUMNS)
 
     def eventFilter(self, watched, event):
         if hasattr(self, "tools_scroll") and watched is self.tools_scroll.viewport() and event.type() == QEvent.Type.Resize:
@@ -366,14 +369,14 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "grid"):
             return
         width = self.tools_scroll.viewport().width() - 14
-        columns = max(1, min(3, (width + 16) // 286))
+        columns = max(1, min(MAX_COLUMNS, (width + GRID_SPACING) // (CARD_MIN_WIDTH + GRID_SPACING)))
         if columns != self.card_columns:
             self.card_columns = columns
             for card in self.card_widgets:
                 self.grid.removeWidget(card)
             for index, card in enumerate(self.card_widgets):
                 self.grid.addWidget(card, index // columns, index % columns)
-        for col in range(3):
+        for col in range(MAX_COLUMNS):
             self.grid.setColumnStretch(col, 1 if col < columns else 0)
 
     def toggle_favorite(self, key):
@@ -509,6 +512,18 @@ class MainWindow(QMainWindow):
         content.addWidget(self.motion_choice)
         self.motion_description = label("", "muted", True)
         content.addWidget(self.motion_description)
+        content = self.setting_card(layout, "Sounds", "A short chime plays when a job finishes, and a soft tone if it can't.")
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.sound_choice = QComboBox()
+        for text, value in (("Sounds On", True), ("Sounds Off", False)):
+            self.sound_choice.addItem(text, value)
+        self.sound_choice.setCurrentIndex(0 if sound.enabled() else 1)
+        self.sound_choice.setAccessibleName("Job sounds")
+        self.sound_choice.currentIndexChanged.connect(self.change_sound)
+        row.addWidget(self.sound_choice, 1)
+        row.addWidget(button("Play preview", lambda: sound.play("success", force=True)))
+        content.addLayout(row)
         fields = self.setting_card(layout, "Files & preferences", "New files are always saved as copies. Your originals are never changed.")
         fields.addWidget(label("OUTPUT FOLDER", "accentEyebrow"))
         self.output_label = label(self.output_root, "muted", True)
@@ -536,6 +551,13 @@ class MainWindow(QMainWindow):
         motion.set_enabled(self.resolved_motion() == "full")
         self.hero_graphic.refresh_motion()
         self.refresh_brand()
+
+    def change_sound(self):
+        enabled = bool(self.sound_choice.currentData())
+        self.settings.setValue("sounds", enabled)
+        sound.set_enabled(enabled)
+        if enabled:
+            sound.play("success")
 
     def change_theme(self):
         self.theme_mode = self.theme_choice.currentData()
@@ -604,5 +626,5 @@ def main():
     app.setStyle("Fusion")
     app.setFont(QFont(font_family(), 10))
     window = MainWindow()
-    window.show()
+    window.showMaximized()
     sys.exit(app.exec())

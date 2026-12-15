@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$verificationRoot = Join-Path $projectRoot ('artifacts\installer-verification-3.4.1-' + [guid]::NewGuid().ToString('N'))
+$verificationRoot = Join-Path $projectRoot ('artifacts\installer-verification-3.4.2-' + [guid]::NewGuid().ToString('N'))
 # Compile identical payload with a separate test identity. Never change a
 # user's real install/uninstall registration while verifying a release.
 $compiler = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath $compiler)) {
 }
 & $compiler /Qp /DVerificationBuild ('/O' + $verificationRoot) (Join-Path $PSScriptRoot 'installer.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Verification installer compilation failed.' }
-$installerExe = Join-Path $verificationRoot 'RahulsToolbox-3.4.1-Setup.exe'
+$installerExe = Join-Path $verificationRoot 'RahulsToolbox-3.4.2-Setup.exe'
 $installationFolder = Join-Path $verificationRoot 'application'
 $resultsFolder = Join-Path $verificationRoot 'results'
 New-Item -ItemType Directory -Force -Path $verificationRoot | Out-Null
@@ -22,11 +22,11 @@ $setup = Start-Process -FilePath $installerExe -ArgumentList $setupArguments -Wi
 if ($setup.ExitCode -ne 0) { throw "Installer failed: $($setup.ExitCode)" }
 try {
     $entry = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{89FD19D0-5CEF-4FEA-936C-6C9558B178D1}_is1'
-    if ($entry.DisplayName -ne "Rahul's Toolbox - 3.4.1" -or $entry.DisplayVersion -ne '3.4.1') {
+    if ($entry.DisplayName -ne "Rahul's Toolbox - 3.4.2" -or $entry.DisplayVersion -ne '3.4.2') {
         throw "Installed-app name/version did not match: $($entry.DisplayName) / $($entry.DisplayVersion)"
     }
     Write-Output "Installed-app entry verified: $($entry.DisplayName)"
-    $installedIcon = Join-Path $installationFolder 'toolbox-brand.ico'
+    $installedIcon = Join-Path $installationFolder 'toolbox-brand-3.4.2.ico'
     if ((Get-FileHash -LiteralPath $installedIcon).Hash -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot 'assets\toolbox.ico')).Hash) {
         throw 'Installed brand icon does not match the application logo.'
     }

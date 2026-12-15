@@ -117,3 +117,28 @@ def test_selected_files_flow_into_columns(window, tmp_path):
         QApplication.processEvents()
     assert form.chip_box.columns < 4
     form.reject()
+
+
+def test_job_sounds_are_valid_short_wavs_and_silent_in_tests(tmp_path, monkeypatch):
+    import io
+    import wave
+    from toolboxdesktop import sound
+    for cue in ("success", "error"):
+        with wave.open(io.BytesIO(sound.build_wav(cue))) as clip:
+            seconds = clip.getnframes() / clip.getframerate()
+            assert clip.getnchannels() == 1 and clip.getsampwidth() == 2
+            assert 0.5 < seconds < 3
+    played = []
+    monkeypatch.setitem(__import__("sys").modules, "winsound", type("W", (), {
+        "PlaySound": staticmethod(lambda *a: played.append(a)), "SND_FILENAME": 1, "SND_ASYNC": 2, "SND_NODEFAULT": 4}))
+    sound.prepare(tmp_path / "sounds")
+    sound.play("success", force=True)
+    assert played == []  # offscreen test runs never make noise
+
+
+def test_sound_setting_is_saved(window):
+    from toolboxdesktop import sound
+    window.sound_choice.setCurrentIndex(window.sound_choice.findData(False))
+    assert window.settings.value("sounds") is False and not sound.enabled()
+    window.sound_choice.setCurrentIndex(window.sound_choice.findData(True))
+    assert window.settings.value("sounds") is True and sound.enabled()

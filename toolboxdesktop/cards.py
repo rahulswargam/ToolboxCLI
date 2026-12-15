@@ -8,6 +8,8 @@ from .style import palette, TONES
 from . import motion
 
 CATEGORY_TAGS = {"Image Tools": "IMAGE", "PDF Tools": "PDF", "File Management": "FILES"}
+# Compact cards: the dashboard fits up to five across.
+CARD_MIN_WIDTH = 228
 
 
 def sharp_pixmap(image_icon, size):
@@ -48,26 +50,26 @@ class ToolCard(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(tool.label)
         self.setObjectName("card")
-        self.setMinimumWidth(270)
+        self.setMinimumWidth(CARD_MIN_WIDTH)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         content = QVBoxLayout(self)
-        content.setContentsMargins(20, 18, 16, 14)
-        content.setSpacing(8)
+        content.setContentsMargins(16, 14, 12, 10)
+        content.setSpacing(6)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(0)
-        graphic = icon_chip(tool.icon, self.tone)
+        graphic = icon_chip(tool.icon, self.tone, 36, 20)
         self.graphic = graphic
         top.addWidget(graphic)
         top.addStretch()
         star = button("★" if favorite else "☆", lambda: toggle_favorite(tool.key))
         self.favorite_button = star
         star.setObjectName("favorite")
-        star.setFixedSize(32, 32)
+        star.setFixedSize(28, 28)
         star.setAccessibleName(f"Favorite {tool.label}")
         top.addWidget(star, 0, Qt.AlignmentFlag.AlignTop)
         content.addLayout(top)
-        content.addSpacing(4)
+        content.addSpacing(2)
         self.title = label(tool.label, "cardTitle", True)
         self.description = label(tool.description, "cardDescription", True)
         for widget in (self.title, self.description):
@@ -75,20 +77,20 @@ class ToolCard(QFrame):
             widget.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             widget.ensurePolished()
         self.title.setFixedHeight(self.title.fontMetrics().lineSpacing() * 2 + 2)
-        self.description.setFixedHeight(self.description.fontMetrics().lineSpacing() * 3 + 2)
+        self.description.setFixedHeight(self.description.fontMetrics().lineSpacing() * 2 + 2)
         content.addWidget(self.title)
         content.addWidget(self.description)
         bottom = QHBoxLayout()
         bottom.setContentsMargins(0, 0, 0, 0)
         bottom.setSpacing(8)
         self.category = tone_pill(CATEGORY_TAGS[tool.category], self.tone)
-        self.category.setFixedHeight(22)
+        self.category.setFixedHeight(20)
         self.category.setAlignment(Qt.AlignmentFlag.AlignCenter)
         bottom.addWidget(self.category, 0, Qt.AlignmentFlag.AlignVCenter)
         bottom.addStretch()
         self.launch = button("Use tool  →", lambda: open_tool(tool))
         self.launch.setObjectName("cardAction")
-        self.launch.setFixedHeight(30)
+        self.launch.setFixedHeight(28)
         bottom.addWidget(self.launch)
         content.addLayout(bottom)
         self.set_favorite(favorite)

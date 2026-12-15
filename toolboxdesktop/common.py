@@ -9,7 +9,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QWidget,
                               QTextEdit, QMessageBox, QApplication, QSizePolicy, QFileDialog)
 
-from . import motion
+from . import motion, sound
 
 # Styles whose text reads as a heading, button or label and is shown in Title Case.
 TITLE_STYLES = {"brand", "title", "section", "cardTitle", "badge", "fieldLabel", "statusTitle"}
@@ -231,6 +231,7 @@ class JobPanel(QWidget):
 
     def _done(self, result):
         self.orb.succeed()
+        sound.play("success")
         self.heading.setText("All Done!")
         if self.auto_close:
             self.status.setText("Your New Files Are Saved. Closing This Window…")
@@ -244,6 +245,7 @@ class JobPanel(QWidget):
 
     def _failed(self, message):
         self.orb.fail()
+        sound.play("error")
         self.heading.setText("That Didn't Work")
         self.status.setText(str(message))
         self.log.append(str(message))

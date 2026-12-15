@@ -1,5 +1,7 @@
 #define AppName "Rahul's Toolbox"
-#define AppVersion "3.4.1"
+#define AppVersion "3.4.2"
+; A per-version icon filename makes Windows load the new logo instead of a cached one.
+#define IconName "toolbox-brand-" + AppVersion + ".ico"
 
 [Setup]
 #ifdef VerificationBuild
@@ -28,13 +30,13 @@ WizardImageFile=..\assets\wizard.bmp
 WizardSmallImageFile=..\assets\wizard-small.bmp
 WizardImageStretch=yes
 SetupIconFile=..\assets\toolbox.ico
-UninstallDisplayIcon={app}\toolbox-brand.ico
+UninstallDisplayIcon={app}\{#IconName}
 #ifdef VerificationBuild
-OutputDir=..\artifacts\installer-verification-3.4.1
+OutputDir=..\artifacts\installer-verification-3.4.2
 #else
 OutputDir=..\release
 #endif
-OutputBaseFilename=RahulsToolbox-3.4.1-Setup
+OutputBaseFilename=RahulsToolbox-3.4.2-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 LicenseFile=..\THIRD_PARTY_NOTICES.md
@@ -43,13 +45,18 @@ CloseApplications=yes
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
+[InstallDelete]
+Type: files; Name: "{app}\toolbox-brand*.ico"
+
 [Files]
 Source: "..\dist\RahulsToolbox\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\assets\toolbox.ico"; DestDir: "{app}"; DestName: "toolbox-brand.ico"; Flags: ignoreversion
+Source: "..\assets\toolbox.ico"; DestDir: "{app}"; DestName: "{#IconName}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\RahulsToolbox.exe"; IconFilename: "{app}\toolbox-brand.ico"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\RahulsToolbox.exe"; IconFilename: "{app}\toolbox-brand.ico"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\RahulsToolbox.exe"; IconFilename: "{app}\{#IconName}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\RahulsToolbox.exe"; IconFilename: "{app}\{#IconName}"; Tasks: desktopicon
 
 [Run]
+; Refresh the Windows icon cache so shortcuts show the current logo.
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist
 Filename: "{app}\RahulsToolbox.exe"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
