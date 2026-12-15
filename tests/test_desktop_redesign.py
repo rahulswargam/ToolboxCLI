@@ -1,0 +1,98 @@
+"""Title Case, Desktop-first pickers, tool-named actions and single-window runs."""
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from pathlib import Path
+
+import pytest
+from PIL import Image
+from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication
+
+from test_desktop_ui import window
+from toolboxdesktop import motion
+from toolboxdesktop.catalog import TOOLS, action_label
+from toolboxdesktop.common import title_case, desktop_dir
+
+
+def tool(key):
+    return next(t for t in TOOLS if t.key == key)
+
+
+def images(folder, count):
+    paths = []
+    for i in range(count):
+        path = folder / f"photo_{i}.png"
+        Image.new("RGB", (40, 30), (20 * i, 120, 200)).save(path)
+        paths.append(path)
+    return paths
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Choose files  +", "Choose Files  +"),
+    ("Images to PDF (JPG/PNG)", "Images to PDF (JPG/PNG)"),
+    ("Target size per image (KB)", "Target Size per Image (KB)"),
+    ("Your files. Your next move.", "Your Files. Your Next Move."),
+    ("Auto · follow Windows", "Auto · Follow Windows"),
+    ("to the Desktop", "To the Desktop"),
+])
+def test_title_case_keeps_acronyms_and_small_words(text, expected):
+    assert title_case(text) == expected
+
+
+def test_action_label_matches_file_count():
+    assert action_label("compress_images", 1) == "Compress Image"
+    assert action_label("compress_images", 3) == "Compress Images"
+    assert action_label("images_to_pdf", 1) == "Convert Image to PDF"
+    assert action_label("images_to_pdf", 2) == "Convert Images to PDF"
+    assert action_label("resize_pdf") == "Compress PDF"
+
+
+def test_file_pickers_start_on_the_desktop(window, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    seen = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", staticmethod(lambda parent, caption, folder, filters: (seen.append(folder), ([], ""))[1]))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda parent, caption, folder: (seen.append(folder), "")[1]))
+    window.choose_files()
+    window.choose_folder()
+    assert seen == [desktop_dir(), desktop_dir()]
+    assert Path(desktop_dir()).is_dir()
+
+
+def test_run_button_names_the_tool_and_follows_selection(window, tmp_path):
+    one = images(tmp_path, 1)
+    form = window.create_tool_dialog(tool("compress_images"))
+    assert form.run_button.text() == "Compress Images"
+    form.reject()
+    window.ingest_paths(one)
+    form = window.create_tool_dialog(tool("compress_images"))
+    assert form.run_button.text() == "Compress Image"
+    form.set_path(form.path_spec, [str(p) for p in images(tmp_path, 3)])
+    form.refresh_files()
+    assert form.run_button.text() == "Compress Images"
+    assert len(form.chips) == 3
+    form.reject()
+
+
+def test_tool_runs_in_one_window_then_closes_to_a_toast(window, tmp_path):
+    motion.set_enabled(False)
+    try:
+        window.output_root = str(tmp_path / "out")
+        window.show()
+        paths = images(tmp_path, 2)
+        form = window.create_tool_dialog(tool("compress_images"))
+        form.set_path(form.path_spec, [str(p) for p in paths])
+        form.refresh_files()
+        form.show()
+        form.start()
+        assert form.pages.currentWidget() is form.job_page
+        loop = QEventLoop()
+        form.finished.connect(loop.quit)
+        QTimer.singleShot(20000, loop.quit)
+        loop.exec()
+        assert not form.isVisible()
+        assert window.toast.isVisible()
+        assert window.toast.folder is not None and Path(window.toast.folder).is_dir()
+        assert window.history[0][:2] == ["Compress Images", "Completed"]
+    finally:
+        motion.set_enabled(True)

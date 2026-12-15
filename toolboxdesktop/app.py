@@ -4,22 +4,28 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QEvent
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt, QEvent, QTimer, QPropertyAnimation, QEasingCurve, QRect
+from PySide6.QtGui import QFont, QColor
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QFrame, QHBoxLayout,
-    QVBoxLayout, QGridLayout, QLineEdit, QScrollArea, QStackedWidget, QFileDialog,
-    QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QLayout, QSizePolicy)
+    QVBoxLayout, QGridLayout, QLineEdit, QScrollArea, QStackedWidget,
+    QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QLayout)
 from .catalog import TOOLS
-from .common import label, button, reveal, error
-from .icons import icon, brand_icon
-from .style import apply_theme, system_theme
+from .common import label, button, reveal, error, title_case, open_files, open_folder
+from .icons import brand_icon
+from .style import apply_theme, system_theme, font_family, palette
 from .preferences import Preferences
 from .intake import DropZone, selection_kind, recommended_keys
 from .forms import ToolForm
 from .pdf_editor import PdfEditor
 from .duplicates import DuplicateDialog
-from .cards import ToolCard, sharp_pixmap
+from .cards import ToolCard, sharp_pixmap, tone_pill, set_tone
 from .pdf_workspace import PdfWorkspace
+from . import motion
+
+VERSION = "3.3.0"
+KIND_STYLE = {"pdf": ("file", "red", "PDF WORKSPACE"), "images": ("image", "blue", "IMAGE WORKSPACE"),
+              "folder": ("folder", "green", "FOLDER WORKSPACE"), "unsupported": ("alert", "yellow", "REVIEW YOUR SELECTION"),
+              "none": ("upload", "blue", "START WITH A FILE")}
 
 
 class MainWindow(QMainWindow):
@@ -27,10 +33,14 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = Preferences(settings_dir)
         self.theme_mode = self.settings.value("theme", "auto")
+        self.motion_mode = self.settings.value("motion", "auto")
+        if self.motion_mode not in ("auto", "full", "reduced"):
+            self.motion_mode = "auto"
+        motion.set_enabled(self.resolved_motion() == "full")
         self.active_theme = self.theme_mode if self.theme_mode != "auto" else system_theme(QApplication.instance())
         apply_theme(QApplication.instance(), self.active_theme)
         self.setWindowTitle("Rahul's Toolbox")
-        self.setWindowIcon(brand_icon())
+        self.setWindowIcon(brand_icon(64))
         self.resize(1280, 850)
         self.setMinimumSize(960, 640)
         self.card_widgets = []
@@ -41,29 +51,65 @@ class MainWindow(QMainWindow):
         self.favorites = set(self.settings.value("favorites", []))
         self.selected_paths = []
         self.category = "All tools"
+        self.current_nav = None
         root = QWidget()
+        self.root = root
         self.setCentralWidget(root)
         body = QHBoxLayout(root)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
+        body.addWidget(self.build_sidebar())
+        self.stack = QStackedWidget()
+        body.addWidget(self.stack, 1)
+        self.build_dashboard()
+        self.build_history()
+        self.build_settings()
+        self.toast = motion.Toast(root)
+        self.refresh_brand()
+        self.navigate("All tools")
+        QApplication.instance().styleHints().colorSchemeChanged.connect(self.system_theme_changed)
+
+    # ── Sidebar ──────────────────────────────────────────────────────
+    def build_sidebar(self):
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(208)
+        sidebar.setFixedWidth(232)
+        self.sidebar = sidebar
         nav = QVBoxLayout(sidebar)
-        nav.setContentsMargins(20, 24, 20, 20)
-        nav.setSpacing(0)
+        nav.setContentsMargins(16, 26, 16, 20)
+        nav.setSpacing(2)
         self.brand_mark = label("")
         self.brand_mark.setFixedSize(48, 48)
         self.brand_mark.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        nav.addWidget(self.brand_mark)
+        self.brand_mark.setContentsMargins(0, 0, 0, 0)
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(8, 0, 0, 0)
+        brand_row.addWidget(self.brand_mark)
+        brand_row.addStretch()
+        nav.addLayout(brand_row)
         nav.addSpacing(12)
         brand_title = label("Toolbox", "brand")
+        brand_title.setContentsMargins(8, 0, 0, 0)
         brand_title.setFixedHeight(30)
         nav.addWidget(brand_title)
         byline = label("BY RAHUL SWARGAM", "eyebrow")
+        byline.setContentsMargins(8, 0, 0, 0)
         byline.setFixedHeight(20)
         nav.addWidget(byline)
-        nav.addSpacing(26)
+        nav.addSpacing(8)
+        rule_row = QHBoxLayout()
+        rule_row.setContentsMargins(8, 0, 0, 0)
+        self.brand_rule = motion.ColorRule(56, 3)
+        rule_row.addWidget(self.brand_rule)
+        rule_row.addStretch()
+        nav.addLayout(rule_row)
+        nav.addSpacing(22)
+        self.nav_indicator = QFrame(sidebar)
+        self.nav_indicator.setObjectName("navIndicator")
+        self.nav_indicator.hide()
+        self.indicator_anim = QPropertyAnimation(self.nav_indicator, b"geometry", self)
+        self.indicator_anim.setDuration(320)
+        self.indicator_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.sidebar_section(nav, "WORKSPACE")
         self.nav_buttons = {}
         for name in ("All tools", "Favorites", "PDF Tools", "Image Tools", "File Management"):
@@ -74,25 +120,14 @@ class MainWindow(QMainWindow):
             self.add_nav(nav, name)
         nav.addStretch(1)
         nav.addSpacing(24)
-        privacy = label("LOCAL BY DESIGN", "eyebrow")
-        privacy.setFixedHeight(20)
-        nav.addWidget(privacy)
-        tagline = label("Your files stay with you.", "muted")
-        tagline.setFixedHeight(24)
-        nav.addWidget(tagline)
-        nav.addSpacing(12)
-        version = label("Desktop edition  /  3.3.0", "muted")
-        version.setFixedHeight(22)
-        nav.addWidget(version)
-        body.addWidget(sidebar)
-        self.stack = QStackedWidget()
-        body.addWidget(self.stack, 1)
-        self.build_dashboard()
-        self.build_history()
-        self.build_settings()
-        self.refresh_brand()
-        self.navigate("All tools")
-        QApplication.instance().styleHints().colorSchemeChanged.connect(self.system_theme_changed)
+        for text, style, height in (("LOCAL BY DESIGN", "accentEyebrow", 20), ("Your Files Stay With You.", "muted", 24),
+                                    (f"Desktop Edition  /  {VERSION}", "muted", 22)):
+            item = label(text, style)
+            item.setContentsMargins(8, 0, 0, 0)
+            item.setFixedHeight(height)
+            nav.addWidget(item)
+        self.nav_indicator.lower()
+        return sidebar
 
     def add_nav(self, layout, name):
         item = button(name, lambda checked=False, n=name: self.navigate(n))
@@ -104,15 +139,32 @@ class MainWindow(QMainWindow):
 
     def sidebar_section(self, layout, text):
         heading = label(text, "eyebrow")
-        heading.setContentsMargins(12, 0, 0, 0)
+        heading.setContentsMargins(16, 0, 0, 0)
         heading.setFixedHeight(24)
         layout.addWidget(heading)
 
+    def move_indicator(self, animate=True):
+        target = self.nav_buttons.get(self.current_nav)
+        if target is None or not target.isVisible():
+            return
+        rect = target.geometry()
+        if animate and motion.enabled() and self.nav_indicator.isVisible():
+            self.indicator_anim.stop()
+            self.indicator_anim.setStartValue(self.nav_indicator.geometry())
+            self.indicator_anim.setEndValue(rect)
+            self.indicator_anim.start()
+        else:
+            self.indicator_anim.stop()
+            self.nav_indicator.setGeometry(rect)
+        self.nav_indicator.show()
+        self.nav_indicator.lower()
+
+    # ── Pages ────────────────────────────────────────────────────────
     def page(self):
         widget = QWidget()
         widget.setObjectName("page")
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(28, 22, 28, 20)
+        layout.setContentsMargins(32, 22, 28, 18)
         layout.setSpacing(16)
         self.stack.addWidget(widget)
         return widget, layout
@@ -120,6 +172,7 @@ class MainWindow(QMainWindow):
     def build_dashboard(self):
         self.dashboard, layout = self.page()
         top = QHBoxLayout()
+        top.setSpacing(10)
         top.addWidget(label("WORKSPACE  /  OVERVIEW", "eyebrow"))
         top.addStretch()
         self.theme_badge = label("", "badge")
@@ -127,45 +180,51 @@ class MainWindow(QMainWindow):
         self.theme_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         top.addWidget(self.theme_badge)
         output_button = button("Output folder  ↗", lambda: reveal(self.output_root))
-        output_button.setFixedHeight(34)
+        output_button.setFixedHeight(36)
         top.addWidget(output_button)
         layout.addLayout(top)
         heading = QVBoxLayout()
-        heading.setSpacing(7)
+        heading.setSpacing(8)
         self.title = label("Your files. Your next move.", "title")
         heading.addWidget(self.title)
-        heading.addWidget(label("One considered workspace for documents, images and everything in between.", "subtitle", True))
+        self.title_rule = motion.ColorRule(88, 4)
+        heading.addWidget(self.title_rule, 0, Qt.AlignmentFlag.AlignLeft)
+        heading.addWidget(label(title_case("One considered workspace for documents, images and everything in between."), "subtitle", True))
         layout.addLayout(heading)
 
         self.dropzone = DropZone()
         self.dropzone.filesDropped.connect(self.ingest_paths)
         hero = QHBoxLayout(self.dropzone)
-        hero.setContentsMargins(22, 20, 22, 20)
-        hero.setSpacing(20)
-        self.upload_mark = label("")
-        self.upload_mark.setFixedSize(48, 48)
-        self.upload_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hero.addWidget(self.upload_mark, 0, Qt.AlignmentFlag.AlignVCenter)
+        hero.setContentsMargins(22, 16, 24, 16)
+        hero.setSpacing(18)
+        self.hero_graphic = motion.HeroGraphic(88)
+        self.dropzone.draggingChanged.connect(self.hero_graphic.set_dragging)
+        hero.addWidget(self.hero_graphic, 0, Qt.AlignmentFlag.AlignVCenter)
         content = QVBoxLayout()
-        content.setSpacing(6)
+        content.setSpacing(5)
         content.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        self.upload_eyebrow = label("START WITH A FILE", "eyebrow")
+        self.upload_eyebrow = label("START WITH A FILE", "accentEyebrow")
         self.upload_heading = label("Drop it here. Take it further.", "section", True)
         self.upload_detail = label("PDFs, images or a folder. We'll show you what you can do.", "muted", True)
-        content.addWidget(self.upload_eyebrow)
-        content.addWidget(self.upload_heading)
-        content.addWidget(self.upload_detail)
+        self.upload_text = QWidget()
+        self.upload_text.setObjectName("transparent")
+        text_layout = QVBoxLayout(self.upload_text)
+        text_layout.setContentsMargins(0, 0, 0, 0)
+        text_layout.setSpacing(5)
+        for widget in (self.upload_eyebrow, self.upload_heading, self.upload_detail):
+            text_layout.addWidget(widget)
+        content.addWidget(self.upload_text)
         actions = QVBoxLayout()
         actions.setSpacing(8)
         actions.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.choose_files_button = button("Choose files  +", self.choose_files, True)
         self.choose_folder_button = button("Choose folder", self.choose_folder)
         for action in (self.choose_files_button, self.choose_folder_button):
-            action.setFixedSize(144, 36)
+            action.setFixedSize(156, 40)
             actions.addWidget(action)
         self.clear_button = button("Clear selection", self.clear_selection)
         self.clear_button.setObjectName("quiet")
-        self.clear_button.setFixedSize(144, 28)
+        self.clear_button.setFixedSize(156, 30)
         self.clear_button.hide()
         actions.addWidget(self.clear_button)
         hero.addLayout(content, 1)
@@ -173,19 +232,20 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.dropzone)
 
         section = QHBoxLayout()
+        section.setSpacing(12)
         self.tools_heading = label("The right tool, right here.", "section")
         section.addWidget(self.tools_heading)
-        section.addStretch()
-        self.tool_count = label(f"{len(TOOLS)} TOOLS", "eyebrow")
+        self.tool_count = tone_pill(f"{len(TOOLS)} TOOLS", "blue")
+        self.tool_count.setFixedHeight(22)
         section.addWidget(self.tool_count)
+        section.addStretch()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search your toolbox…")
-        self.search.setFixedHeight(36)
+        self.search.setPlaceholderText("Search Your Toolbox…")
+        self.search.setFixedHeight(40)
         self.search.setMinimumWidth(190)
         self.search.setMaximumWidth(300)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.populate)
-        section.addSpacing(16)
         section.addWidget(self.search)
         layout.addLayout(section)
         self.tools_scroll = QScrollArea()
@@ -193,6 +253,7 @@ class MainWindow(QMainWindow):
         self.tools_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.tools_scroll.viewport().installEventFilter(self)
         self.cards = QWidget()
+        self.cards.setObjectName("transparent")
         self.grid = QGridLayout(self.cards)
         self.grid.setContentsMargins(2, 2, 12, 10)
         self.grid.setSpacing(16)
@@ -203,16 +264,16 @@ class MainWindow(QMainWindow):
         footer = QHBoxLayout()
         footer.addWidget(label("CHOOSE A FILE   /   PICK A TOOL   /   SAVE A COPY", "eyebrow"))
         footer.addStretch()
-        footer.addWidget(label("No cloud. No uploads.", "muted"))
+        footer.addWidget(label("No Cloud. No Uploads.", "muted"))
         layout.addLayout(footer)
 
     def choose_files(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, "Choose files", "", "Documents & images (*.pdf *.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff *.gif);;All files (*.*)")
+        paths = open_files(self, "Choose files", "Documents & images (*.pdf *.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff *.gif);;All files (*.*)")
         if paths:
             self.ingest_paths(paths)
 
     def choose_folder(self):
-        path = QFileDialog.getExistingDirectory(self, "Choose a folder")
+        path = open_folder(self, "Choose a folder")
         if path:
             self.ingest_paths([path])
 
@@ -225,22 +286,28 @@ class MainWindow(QMainWindow):
         self.selected_paths = selected
         kind = selection_kind(selected)
         first = Path(selected[0])
-        heading = first.name if len(selected) == 1 else f"{len(selected)} files, ready for your next move."
-        self.upload_heading.setText(self.upload_heading.fontMetrics().elidedText(heading, Qt.TextElideMode.ElideMiddle, max(180, self.dropzone.width()-300)))
+        heading = first.name if len(selected) == 1 else f"{len(selected)} Files, Ready for Your Next Move."
+        self.upload_heading.setText(self.upload_heading.fontMetrics().elidedText(heading, Qt.TextElideMode.ElideMiddle, max(180, self.dropzone.width()-320)))
         self.upload_heading.setToolTip("\n".join(selected))
-        self.upload_eyebrow.setText({"pdf": "PDF WORKSPACE", "images": "IMAGE WORKSPACE", "folder": "FOLDER WORKSPACE"}.get(kind, "REVIEW YOUR SELECTION"))
+        self.upload_eyebrow.setText(KIND_STYLE[kind][2])
         if kind == "folder":
             detail = "Find duplicate copies or organize image filenames in this folder."
         elif kind == "unsupported":
             detail = "Choose PDFs together, supported images together, or one folder to see compatible tools."
         else:
             size = sum(Path(p).stat().st_size for p in selected)
-            detail = f"{len(selected)} {'PDF' if kind == 'pdf' else 'image'} file(s)  ·  {size / 1024 / 1024:,.2f} MB  ·  Select a tool below to continue."
+            noun = "PDF" if kind == "pdf" else "image"
+            detail = f"{len(selected)} {noun}{'s' if len(selected) != 1 else ''}  ·  {size / 1024 / 1024:,.2f} MB  ·  Pick a tool below to continue."
         self.upload_detail.setText(detail)
         self.clear_button.show()
+        self.set_dropzone_filled(True)
+        self.search.blockSignals(True)
         self.search.clear()
+        self.search.blockSignals(False)
         self.navigate("All tools")
-        self.refresh_brand()
+        self.refresh_brand(animate=True)
+        motion.fade_in(self.upload_text, 320)
+        motion.fade_in(self.clear_button, 320, 120)
 
     def clear_selection(self):
         self.selected_paths = []
@@ -249,8 +316,15 @@ class MainWindow(QMainWindow):
         self.upload_heading.setToolTip("")
         self.upload_detail.setText("PDFs, images or a folder. We'll show you what you can do.")
         self.clear_button.hide()
-        self.refresh_brand()
+        self.set_dropzone_filled(False)
+        self.refresh_brand(animate=True)
+        motion.fade_in(self.upload_text, 260)
         self.populate()
+
+    def set_dropzone_filled(self, filled):
+        self.dropzone.setProperty("filled", filled)
+        self.dropzone.style().unpolish(self.dropzone)
+        self.dropzone.style().polish(self.dropzone)
 
     def visible_tools(self):
         query = self.search.text().lower().strip()
@@ -263,7 +337,7 @@ class MainWindow(QMainWindow):
             tools.sort(key=lambda tool: priority.index(tool.key) if tool.key in priority else len(priority))
         return tools
 
-    def populate(self):
+    def populate(self, *_):
         while self.grid.count():
             child = self.grid.takeAt(0)
             if child.widget():
@@ -271,13 +345,14 @@ class MainWindow(QMainWindow):
                 child.widget().deleteLater()
         self.card_widgets = []
         tools = self.visible_tools()
-        self.tools_heading.setText("Made for your selection." if self.selected_paths else "The right tool, right here.")
+        self.tools_heading.setText(title_case("Made for your selection." if self.selected_paths else "The right tool, right here."))
         self.tool_count.setText(f"{len(tools):02d} {'TOOLS' if len(tools) != 1 else 'TOOL'}")
         for index, tool in enumerate(tools):
             card = ToolCard(tool, tool.key in self.favorites, bool(self.selected_paths), self.open_tool, self.toggle_favorite)
             self.card_widgets.append(card)
             self.grid.addWidget(card, index // self.card_columns, index % self.card_columns)
         self.reflow_cards()
+        motion.stagger(self.card_widgets, step=28, duration=300)
         if not tools:
             message = "No compatible tools for this selection. Choose PDFs, JPG/PNG images, or a folder." if self.selected_paths else "No tools found. Try another search or add some favorites."
             self.grid.addWidget(label(message, "muted", True), 0, 0, 1, 3)
@@ -307,7 +382,6 @@ class MainWindow(QMainWindow):
         if self.category == "Favorites":
             position = self.tools_scroll.verticalScrollBar().value()
             self.populate()
-            from PySide6.QtCore import QTimer
             QTimer.singleShot(0, lambda: self.tools_scroll.verticalScrollBar().setValue(position))
         else:
             for card in self.card_widgets:
@@ -330,16 +404,40 @@ class MainWindow(QMainWindow):
         dialog.exec()
         dialog.deleteLater()
 
+    def show_toast(self, title, detail="", folder=None, tone="green"):
+        self.toast.show_message(title_case(title), detail, folder, tone)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "toast"):
+            self.toast.reposition()
+            QTimer.singleShot(0, lambda: self.move_indicator(animate=False))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, lambda: self.move_indicator(animate=False))
+        self.brand_rule.play()
+        self.title_rule.play()
+
+    # ── Activity ─────────────────────────────────────────────────────
     def build_history(self):
         self.activity_page, layout = self.page()
         layout.addWidget(label("A little history.", "title"))
-        layout.addWidget(label("Your last 100 operations, kept on this device.", "subtitle"))
+        rule = motion.ColorRule(88, 4)
+        self.history_rule = rule
+        layout.addWidget(rule, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(label(title_case("Your last 100 operations, kept on this device."), "subtitle"))
         self.activity = QTableWidget(0, 3)
         self.activity.setHorizontalHeaderLabels(["Tool", "Status", "Time"])
         self.activity.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.activity.verticalHeader().hide()
+        self.activity.setShowGrid(False)
         self.activity.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.activity, 1)
-        layout.addWidget(button("Clear activity", self.clear_history))
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(button("Clear activity", self.clear_history))
+        layout.addLayout(row)
         self.refresh_history()
 
     def record_job(self, tool, status):
@@ -354,10 +452,26 @@ class MainWindow(QMainWindow):
         self.refresh_history()
 
     def refresh_history(self):
+        p = palette()
         self.activity.setRowCount(len(self.history))
         for row, values in enumerate(self.history):
             for col, value in enumerate(values):
-                self.activity.setItem(row, col, QTableWidgetItem(value))
+                item = QTableWidgetItem(value)
+                if col == 1:
+                    item.setForeground(QColor(p["green"] if value == "Completed" else p["red"]))
+                self.activity.setItem(row, col, item)
+
+    # ── Settings ─────────────────────────────────────────────────────
+    def setting_card(self, layout, heading, description):
+        card = QFrame()
+        card.setObjectName("settingCard")
+        content = QVBoxLayout(card)
+        content.setContentsMargins(24, 22, 24, 22)
+        content.setSpacing(12)
+        content.addWidget(label(heading, "section"))
+        content.addWidget(label(description, "muted", True))
+        layout.addWidget(card)
+        return content
 
     def build_settings(self):
         self.settings_page, outer = self.page()
@@ -372,16 +486,12 @@ class MainWindow(QMainWindow):
         scroll.setWidget(settings_content)
         outer.addWidget(scroll)
         layout.addWidget(label("Make yourself at home.", "title"))
-        layout.addWidget(label("A few preferences. A workspace that feels like yours.", "subtitle"))
-        card = QFrame()
-        card.setObjectName("settingCard")
-        content = QVBoxLayout(card)
-        content.setContentsMargins(24, 22, 24, 22)
-        content.setSpacing(14)
-        content.addWidget(label("Appearance", "section"))
-        content.addWidget(label("Pure monochrome. Choose your preferred light, or let Windows decide.", "muted", True))
+        self.settings_rule = motion.ColorRule(88, 4)
+        layout.addWidget(self.settings_rule, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(label(title_case("A few preferences. A workspace that feels like yours."), "subtitle"))
+        content = self.setting_card(layout, "Appearance", "Google colors in light or dark. Choose one, or let Windows decide.")
         self.theme_choice = QComboBox()
-        for text, value in (("Dark", "dark"), ("Light", "light"), ("Auto · follow Windows", "auto")):
+        for text, value in (("Dark", "dark"), ("Light", "light"), ("Auto · Follow Windows", "auto")):
             self.theme_choice.addItem(text, value)
         self.theme_choice.setCurrentIndex(self.theme_choice.findData(self.theme_mode))
         self.theme_choice.setAccessibleName("Application theme")
@@ -389,24 +499,43 @@ class MainWindow(QMainWindow):
         content.addWidget(self.theme_choice)
         self.theme_description = label("", "muted", True)
         content.addWidget(self.theme_description)
-        layout.addWidget(card)
-        output = QFrame()
-        output.setObjectName("settingCard")
-        fields = QVBoxLayout(output)
-        fields.setContentsMargins(24, 22, 24, 22)
-        fields.setSpacing(12)
-        fields.addWidget(label("Files & preferences", "section"))
-        fields.addWidget(label("OUTPUT FOLDER", "eyebrow"))
+        content = self.setting_card(layout, "Motion", "Animations stay light, but older PCs can turn them down to static frames.")
+        self.motion_choice = QComboBox()
+        for text, value in (("Auto · Based on This PC", "auto"), ("Full Motion", "full"), ("Reduced Motion", "reduced")):
+            self.motion_choice.addItem(text, value)
+        self.motion_choice.setCurrentIndex(self.motion_choice.findData(self.motion_mode))
+        self.motion_choice.setAccessibleName("Animation level")
+        self.motion_choice.currentIndexChanged.connect(self.change_motion)
+        content.addWidget(self.motion_choice)
+        self.motion_description = label("", "muted", True)
+        content.addWidget(self.motion_description)
+        fields = self.setting_card(layout, "Files & preferences", "New files are always saved as copies. Your originals are never changed.")
+        fields.addWidget(label("OUTPUT FOLDER", "accentEyebrow"))
         self.output_label = label(self.output_root, "muted", True)
         fields.addWidget(self.output_label)
-        fields.addWidget(button("Change output folder…", self.choose_output))
-        fields.addWidget(label("SETTINGS FOLDER", "eyebrow"))
+        row = QHBoxLayout()
+        row.addWidget(button("Change output folder…", self.choose_output))
+        row.addStretch()
+        fields.addLayout(row)
+        fields.addWidget(label("SETTINGS FOLDER", "accentEyebrow"))
         fields.addWidget(label(str(self.settings.folder), "muted", True))
-        fields.addWidget(button("Open settings folder  ↗", lambda: reveal(self.settings.folder)))
-        layout.addWidget(output)
-        layout.addWidget(label("Rahul's Toolbox  /  3.3.0", "section"))
+        row = QHBoxLayout()
+        row.addWidget(button("Open settings folder  ↗", lambda: reveal(self.settings.folder)))
+        row.addStretch()
+        fields.addLayout(row)
+        layout.addWidget(label(f"Rahul's Toolbox  /  {VERSION}", "section"))
         layout.addWidget(label(f"{len(TOOLS)} local tools. Created by Rahul Swargam.\nPDF edits save new copies. Signature marks are visual, not certificate-based.\nOpen-source component licenses are included in THIRD_PARTY_NOTICES.md.", "muted", True))
         layout.addStretch()
+
+    def resolved_motion(self):
+        return motion.recommended_mode() if self.motion_mode == "auto" else self.motion_mode
+
+    def change_motion(self):
+        self.motion_mode = self.motion_choice.currentData()
+        self.settings.setValue("motion", self.motion_mode)
+        motion.set_enabled(self.resolved_motion() == "full")
+        self.hero_graphic.refresh_motion()
+        self.refresh_brand()
 
     def change_theme(self):
         self.theme_mode = self.theme_choice.currentData()
@@ -421,17 +550,21 @@ class MainWindow(QMainWindow):
         self.active_theme = system_theme(QApplication.instance()) if self.theme_mode == "auto" else self.theme_mode
         apply_theme(QApplication.instance(), self.active_theme)
         self.refresh_brand()
+        self.refresh_history()
         self.populate()
 
-    def refresh_brand(self):
+    def refresh_brand(self, animate=False):
         self.brand_mark.setPixmap(sharp_pixmap(brand_icon(96, self.active_theme == "dark"), 48))
         kind = selection_kind(self.selected_paths)
-        self.upload_mark.setPixmap(sharp_pixmap(icon({"pdf": "file", "images": "image", "folder": "folder"}.get(kind, "upload"), 96), 48))
+        glyph, tone, _ = KIND_STYLE[kind]
+        self.hero_graphic.set_kind(glyph, tone, animate)
         self.theme_badge.setText(f"{'Auto / ' if self.theme_mode == 'auto' else ''}{self.active_theme.capitalize()}")
         self.theme_description.setText(f"Currently using {self.active_theme} appearance." + (" Changes with your Windows app theme." if self.theme_mode == "auto" else " Your preference is saved automatically."))
+        self.motion_description.setText("Full motion is on: animated transitions, progress and celebrations." if motion.enabled()
+                                        else "Reduced motion is on: the same screens, without moving graphics.")
 
     def choose_output(self):
-        path = QFileDialog.getExistingDirectory(self, "Choose output folder", self.output_root)
+        path = open_folder(self, "Choose output folder", self.output_root)
         if path:
             self.output_root = path
             self.settings.setValue("output", path)
@@ -440,14 +573,24 @@ class MainWindow(QMainWindow):
     def navigate(self, name):
         for text, item in self.nav_buttons.items():
             item.setChecked(text == name)
+        changed = name != self.current_nav
+        self.current_nav = name
+        self.move_indicator(animate=True)
         if name == "Recent activity":
             self.stack.setCurrentWidget(self.activity_page)
+            if changed:
+                motion.fade_in(self.activity, 260)
+                self.history_rule.play()
         elif name == "Settings":
             self.stack.setCurrentWidget(self.settings_page)
+            if changed:
+                self.settings_rule.play()
         else:
             self.category = name
-            self.title.setText("Your files. Your next move." if name == "All tools" else name)
+            self.title.setText(title_case("Your files. Your next move." if name == "All tools" else name))
             self.stack.setCurrentWidget(self.dashboard)
+            if changed:
+                self.title_rule.play()
             self.populate()
 
 
@@ -459,7 +602,7 @@ def main():
     app.setApplicationName("Rahul's Toolbox")
     app.setOrganizationName("RahulSwargam")
     app.setStyle("Fusion")
-    app.setFont(QFont("Segoe UI", 10))
+    app.setFont(QFont(font_family(), 10))
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

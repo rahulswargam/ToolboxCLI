@@ -39,6 +39,7 @@ def recommended_keys(paths):
 
 class DropZone(QFrame):
     filesDropped = Signal(list)
+    draggingChanged = Signal(bool)
 
     def __init__(self):
         super().__init__()
@@ -50,6 +51,7 @@ class DropZone(QFrame):
         self.setProperty("dragging", active)
         self.style().unpolish(self)
         self.style().polish(self)
+        self.draggingChanged.emit(bool(active))
 
     def dragEnterEvent(self, event):
         urls = event.mimeData().urls()

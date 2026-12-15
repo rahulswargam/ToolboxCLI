@@ -1,17 +1,13 @@
 """Small, resolution-independent icons painted with Qt."""
-from PySide6.QtCore import Qt, QRectF, QPoint
+from PySide6.QtCore import Qt, QRectF, QPoint, QPointF
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPainterPath, QPalette
 from PySide6.QtWidgets import QApplication
 
+BRAND_BLUE, BRAND_RED, BRAND_YELLOW, BRAND_GREEN = "#4285f4", "#ea4335", "#fbbc04", "#34a853"
 
-def icon(kind, size=40, color=None):
-    color = color or QApplication.palette().color(QPalette.ColorRole.WindowText).name()
-    pix = QPixmap(size, size)
-    pix.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pix)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(size / 40, size / 40)
-    p.setPen(QPen(QColor(color), 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+
+def paint_glyph(p, kind):
+    """Draw one 40x40 line glyph with the painter's current pen."""
     if kind == "upload":
         p.drawLine(20, 6, 20, 26)
         p.drawLine(12, 14, 20, 6); p.drawLine(28, 14, 20, 6)
@@ -40,32 +36,58 @@ def icon(kind, size=40, color=None):
         p.drawPolyline([QPoint(*x) for x in [(7,30),(17,21),(23,26),(29,19),(34,24)]])
     elif kind == "folder":
         p.drawPolyline([QPoint(*x) for x in [(5,13),(5,8),(16,8),(20,13),(35,13),(35,33),(5,33),(5,13)]])
+    elif kind == "check":
+        p.drawPolyline([QPointF(9, 21), QPointF(17, 29), QPointF(32, 12)])
+    elif kind == "alert":
+        p.drawEllipse(QRectF(5, 5, 30, 30)); p.drawLine(20, 12, 20, 22); p.drawPoint(20, 28)
     else:
         for x in (7, 23):
             for y in (7, 23):
                 p.drawRoundedRect(QRectF(x, y, 11, 11), 2, 2)
+
+
+def icon(kind, size=40, color=None, width=2.1):
+    color = color or QApplication.palette().color(QPalette.ColorRole.WindowText).name()
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(size / 40, size / 40)
+    p.setPen(QPen(QColor(color), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    paint_glyph(p, kind)
     p.end()
     return QIcon(pix)
 
 
 def brand_icon(size=64, dark=False):
-    """An original T monogram nested in a tool tray, drawn at any resolution."""
+    """The T monogram in a tool tray, stroked in four brand colors."""
     pix = QPixmap(size, size)
     pix.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(size / 64, size / 64)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor("#f4f4f4" if dark else "#161616"))
-    painter.drawRoundedRect(QRectF(0, 0, 64, 64), 16, 16)
-    painter.setPen(QPen(QColor("#161616" if dark else "#ffffff"), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(QColor("#28292a" if dark else "#ffffff"))
+    painter.drawRoundedRect(QRectF(1, 1, 62, 62), 18, 18)
+    if not dark:
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor("#dde3ea"), 1.2))
+        painter.drawRoundedRect(QRectF(1, 1, 62, 62), 18, 18)
+
+    def stroke(hex_color):
+        painter.setPen(QPen(QColor(hex_color), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    stroke(BRAND_RED)
+    left = QPainterPath(); left.moveTo(16, 31); left.lineTo(16, 43); left.quadTo(16, 48, 21, 48)
+    painter.drawPath(left)
+    stroke(BRAND_YELLOW)
+    painter.drawLine(QPointF(21, 48), QPointF(43, 48))
+    stroke(BRAND_GREEN)
+    right = QPainterPath(); right.moveTo(43, 48); right.quadTo(48, 48, 48, 43); right.lineTo(48, 31)
+    painter.drawPath(right)
+    stroke(BRAND_BLUE)
     painter.drawLine(16, 18, 48, 18)
     painter.drawLine(32, 18, 32, 36)
-    tray = QPainterPath()
-    tray.moveTo(16, 31); tray.lineTo(16, 43)
-    tray.quadTo(16, 48, 21, 48); tray.lineTo(43, 48)
-    tray.quadTo(48, 48, 48, 43); tray.lineTo(48, 31)
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.drawPath(tray)
     painter.end()
     return QIcon(pix)

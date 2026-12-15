@@ -26,3 +26,42 @@ TOOLS += [
     DesktopTool("remove_pages", "Remove Pages", "Select unwanted pages and save a clean copy.", "PDF Tools", "remove"),
     DesktopTool("remove_duplicates", "Remove Duplicate Files", "Review identical files and send selected copies to the Recycle Bin.", "File Management", "copy"),
 ]
+
+
+def action_label(key, count=1):
+    """The run button names the job: "Compress Image" for one file, "Compress Images" for several."""
+    many = count != 1
+    labels = {
+        "compress_images": "Compress Images" if many else "Compress Image",
+        "images_to_pdf": "Convert Images to PDF" if many else "Convert Image to PDF",
+        "rename_by_date": "Rename Images by Date",
+        "pdf_to_jpg": "Convert PDF to JPG",
+        "pdf_to_word": "Convert PDF to Word",
+        "unlock_pdf": "Unlock PDF",
+        "lock_pdf": "Lock PDF",
+        "resize_pdf": "Compress PDF",
+        "find_duplicates": "Find Duplicates",
+        "merge_pdf": f"Merge {count} PDFs" if count > 1 else "Merge PDFs",
+        "rotate_pdf": "Rotate & Save PDF",
+        "organize_pdf": "Save New Page Order",
+        "remove_pages": "Remove Selected Pages",
+        "sign_pdf": "Sign & Save PDF",
+        "fill_pdf": "Save Filled PDF",
+    }
+    return labels.get(key, "Run Tool")
+
+
+def running_label(key, count=1):
+    many = count != 1
+    labels = {
+        "compress_images": f"Compressing {count} Images" if many else "Compressing Your Image",
+        "images_to_pdf": f"Converting {count} Images" if many else "Converting Your Image",
+        "rename_by_date": "Renaming Your Images",
+        "pdf_to_jpg": "Rendering Pages to JPG",
+        "pdf_to_word": "Converting to Word",
+        "unlock_pdf": "Unlocking Your PDF",
+        "lock_pdf": "Locking Your PDF",
+        "resize_pdf": "Compressing Your PDF",
+        "find_duplicates": "Scanning for Duplicates",
+    }
+    return labels.get(key, "Working on It")

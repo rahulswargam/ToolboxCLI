@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QSpli
     QScrollArea, QGraphicsScene, QGraphicsPixmapItem, QGraphicsItem, QTabWidget,
     QListWidget, QListWidgetItem, QFileDialog, QLineEdit, QTextEdit, QComboBox,
     QSizePolicy, QCheckBox, QRadioButton, QSpinBox, QInputDialog, QMessageBox, QProgressBar, QToolBar)
-from .common import label, button, configure_dialog, error, Worker, run_job, ElidedLabel
+from .common import label, button, configure_dialog, error, Worker, run_job, ElidedLabel, open_file, show_toast
+from .catalog import action_label
+from .cards import icon_chip
 from .operations import open_pdf
 from .pdf_forms import native_fields, detect_fields, display_rect, save_filled_pdf
 from .pdf_canvas import PageView, EntryItem, FieldHint
@@ -42,6 +44,8 @@ class PdfWorkspace(QDialog):
         root.setContentsMargins(16, 14, 16, 12)
         root.setSpacing(10)
         header = QHBoxLayout()
+        header.setSpacing(10)
+        header.addWidget(icon_chip("pen", "red", 36, 20))
         header.addWidget(label("Fill & Sign" if tool.key == "fill_pdf" else "Sign PDF", "section"))
         header.addWidget(button("Open PDF…", self.open))
         self.filename = ElidedLabel("Open a PDF to get started")
@@ -63,8 +67,8 @@ class PdfWorkspace(QDialog):
         toolbar.addWidget(self.page_indicator)
         toolbar.addAction("›", lambda: self.change_page(1))
         toolbar.addSeparator()
-        toolbar.addAction("Fit page", lambda: self.view.fit_page())
-        toolbar.addAction("Fit width", lambda: self.view.fit_width())
+        toolbar.addAction("Fit Page", lambda: self.view.fit_page())
+        toolbar.addAction("Fit Width", lambda: self.view.fit_width())
         toolbar.addAction("−", lambda: self.view.zoom_by(1/1.2))
         self.zoom_indicator = label("100%", "muted")
         self.zoom_indicator.setFixedWidth(43)
@@ -74,7 +78,7 @@ class PdfWorkspace(QDialog):
         toolbar.addSeparator()
         self.undo_button = toolbar.addAction("Undo", self.undo)
         self.redo_button = toolbar.addAction("Redo", self.redo)
-        toolbar.addAction("Delete selected", self.delete_selected)
+        toolbar.addAction("Delete Selected", self.delete_selected)
         root.addWidget(toolbar)
 
         self.splitter = QSplitter()
@@ -167,11 +171,11 @@ class PdfWorkspace(QDialog):
         manual.hide()
         manual_toggle.toggled.connect(manual.setVisible)
         manual_toggle.toggled.connect(lambda active:manual_toggle.setText("Manual tools ▾" if active else "Manual tools ▸"))
-        self.highlight_fields = QCheckBox("Show field guides")
+        self.highlight_fields = QCheckBox("Show Field Guides")
         self.highlight_fields.setChecked(True)
         self.highlight_fields.toggled.connect(lambda: self.show_page(self.current_page, keep_zoom=True))
         controls.addWidget(self.highlight_fields)
-        self.ocr = QCheckBox("Use local OCR for scans")
+        self.ocr = QCheckBox("Use Local OCR for Scans")
         self.ocr.setChecked(True)
         controls.addWidget(self.ocr)
         self.detect_button = button("Detect fields on this page", self.detect)
@@ -186,11 +190,11 @@ class PdfWorkspace(QDialog):
         self.field_list.setMaximumHeight(200)
         self.field_list.itemClicked.connect(lambda item: self.activate_field(item.data(Qt.ItemDataRole.UserRole)))
         controls.addWidget(self.field_list)
-        self.flatten = QCheckBox("Flatten fields on save")
+        self.flatten = QCheckBox("Flatten Fields on Save")
         controls.addWidget(self.flatten)
         controls.addWidget(label("Printed blanks become editable PDF fields when saved. Review detection before saving; manual placement is available separately if a blank is missed.", "muted", True))
         controls.addStretch()
-        self.panel.addTab(panel, "Fill form")
+        self.panel.addTab(panel, "Fill Form")
 
     def build_signature_panel(self):
         panel, controls = self.scroll_panel()
@@ -248,14 +252,14 @@ class PdfWorkspace(QDialog):
             self.maximize_button.setText("Restore" if self.isMaximized() else "Maximize")
 
     def confirm_discard(self):
-        return not self.dirty or QMessageBox.question(self, "Unsaved changes", "Discard the unsaved changes in this document?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+        return not self.dirty or QMessageBox.question(self, "Unsaved Changes", "Discard the unsaved changes in this document?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
 
     def open(self):
         if self.detection_worker and self.detection_worker.isRunning():
             return
         if not self.confirm_discard():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open PDF", "", "PDF (*.pdf)")
+        path = open_file(self, "Open PDF", "PDF (*.pdf)")
         if path:
             self.load_file(path)
 
@@ -672,7 +676,7 @@ class PdfWorkspace(QDialog):
         self.set_signature(pix)
 
     def import_signature(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Import signature", "", "PNG (*.png)")
+        path = open_file(self, "Import signature", "PNG (*.png)")
         if path:
             pix = QPixmap(path)
             if pix.isNull():
@@ -733,7 +737,10 @@ class PdfWorkspace(QDialog):
             self.dirty = False
             self.status.setText(f"Saved: {result}")
         detected=deepcopy([f for fields in self.fields_by_page.values() for f in fields])
-        run_job(self, "Save filled PDF", lambda progress, message: save_filled_pdf(self.source, path, values, annotations, flatten,detected), saved)
+        if run_job(self, "Save filled PDF", lambda progress, message: save_filled_pdf(self.source, path, values, annotations, flatten,detected), saved):
+            # Saved: close the workspace so only the dashboard remains.
+            show_toast(self, f"{self.tool.label} Done", f"Saved {Path(path).name}", Path(path).parent)
+            self.accept()
 
     def done(self, result):
         if self.detection_worker and self.detection_worker.isRunning():

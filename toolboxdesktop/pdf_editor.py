@@ -8,7 +8,11 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QSplitter, QLi
     QListWidgetItem, QAbstractItemView, QFileDialog, QComboBox, QLineEdit, QSpinBox,
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsItem, QFormLayout,
     QWidget, QMessageBox)
-from .common import label, button, run_job, reveal, error, configure_dialog, ElidedLabel
+from .common import label, button, run_job, error, configure_dialog, ElidedLabel, open_file, open_files, show_toast
+from .catalog import action_label
+from .cards import icon_chip
+from .style import TONES
+from . import motion
 from .operations import open_pdf, edit_pdf, merge_pdf, sign_pdf
 
 
@@ -43,8 +47,18 @@ class PdfEditor(QDialog):
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(24, 24, 24, 24)
         self.layout.setSpacing(14)
-        self.layout.addWidget(label(tool.label, "title"))
-        self.layout.addWidget(label(tool.description, "subtitle", True))
+        header = QHBoxLayout()
+        header.setSpacing(16)
+        header.addWidget(icon_chip(tool.icon, TONES.get(tool.category, "red"), 52, 28), 0, Qt.AlignmentFlag.AlignTop)
+        heading = QVBoxLayout()
+        heading.setSpacing(4)
+        heading.addWidget(label(tool.label, "title"))
+        heading.addWidget(label(tool.description, "subtitle", True))
+        self.rule = motion.ColorRule(72, 4)
+        heading.addWidget(self.rule, 0, Qt.AlignmentFlag.AlignLeft)
+        header.addLayout(heading, 1)
+        self.layout.addLayout(header)
+        self.rule.play()
         toolbar = QHBoxLayout()
         toolbar.addWidget(button("Add PDFs…" if tool.key == "merge_pdf" else "Open PDF…", self.open))
         self.filename = ElidedLabel("Choose a document to get started")
@@ -77,11 +91,13 @@ class PdfEditor(QDialog):
         actions = QHBoxLayout()
         if tool.key == "rotate_pdf":
             self.angle = QComboBox()
-            self.angle.addItems(["90° clockwise", "180°", "270° clockwise"])
+            self.angle.addItems(["90° Clockwise", "180°", "270° Clockwise"])
             actions.addWidget(self.angle)
             actions.addWidget(button("Select all", self.pages.selectAll))
         actions.addStretch()
-        self.save_button = button("Save new PDF…", self.save, True)
+        self.save_button = button(action_label(tool.key, 0), self.save, True)
+        self.save_button.setMinimumHeight(42)
+        self.save_button.setMinimumWidth(200)
         self.save_button.setEnabled(False)
         actions.addWidget(self.save_button)
         self.layout.addLayout(actions)
@@ -130,9 +146,9 @@ class PdfEditor(QDialog):
 
     def open(self):
         if self.tool.key == "merge_pdf":
-            files, _ = QFileDialog.getOpenFileNames(self, "Add PDFs", "", "PDF (*.pdf)")
+            files = open_files(self, "Add PDFs", "PDF (*.pdf)")
         else:
-            path, _ = QFileDialog.getOpenFileName(self, "Open PDF", "", "PDF (*.pdf)")
+            path = open_file(self, "Open PDF", "PDF (*.pdf)")
             files = [path] if path else []
         if files:
             self.load_files(files)
@@ -149,6 +165,7 @@ class PdfEditor(QDialog):
                 except Exception as exc:
                     error(self, exc)
             self.save_button.setEnabled(self.pages.count() >= 2)
+            self.save_button.setText(action_label("merge_pdf", self.pages.count()))
             self.filename.setText(f"{self.pages.count()} documents")
             return
         path = files[0] if files else None
@@ -193,6 +210,7 @@ class PdfEditor(QDialog):
         for item in self.pages.selectedItems():
             self.pages.takeItem(self.pages.row(item))
         self.save_button.setEnabled(self.pages.count() >= 2)
+        self.save_button.setText(action_label("merge_pdf", self.pages.count()))
 
     def show_page(self, row):
         if row < 0 or not self.doc:
@@ -233,7 +251,7 @@ class PdfEditor(QDialog):
         self.place_signature()
 
     def import_signature(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Choose signature", "", "PNG (*.png)")
+        path = open_file(self, "Choose signature", "PNG (*.png)")
         if path:
             pix = QPixmap(path)
             if pix.isNull():
@@ -304,7 +322,12 @@ class PdfEditor(QDialog):
                 action = {"rotate_pdf": "rotate", "organize_pdf": "organize", "remove_pages": "remove"}[key]
                 angle = (90, 180, 270)[self.angle.currentIndex()] if key == "rotate_pdf" else 90
                 function = lambda progress, message: edit_pdf(self.source, path, action, pages, angle)
-            run_job(self, self.tool.label, function, lambda result: reveal(result.parent))
+            saved = []
+            if run_job(self, self.tool.label, function, saved.append):
+                # Only the dashboard stays open once the new PDF is saved.
+                result = Path(saved[0]) if saved and saved[0] else Path(path)
+                show_toast(self, f"{self.tool.label} Done", f"Saved {result.name}", result.parent)
+                self.accept()
         except Exception as exc:
             error(self, exc)
 

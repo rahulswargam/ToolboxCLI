@@ -61,7 +61,7 @@ def test_theme_immediate_and_auto_only_tracks_system(window, monkeypatch):
     window.system_theme_changed()
     assert window.active_theme == "dark"
     assert window.settings.value("theme") == "auto"
-    assert QApplication.palette().color(QPalette.ColorRole.Window).name() == "#111111"
+    assert QApplication.palette().color(QPalette.ColorRole.Window).name() == "#131314"
     from toolboxdesktop.app import MainWindow
     reopened = MainWindow(settings_dir=window.settings.folder)
     assert reopened.theme_mode == "auto" and reopened.active_theme == "dark"

@@ -1,127 +1,557 @@
+"""The tool window: review files, set options, then run with progress in the same window."""
 from pathlib import Path
 from fnmatch import fnmatch
-from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit,
-    QComboBox, QFileDialog, QMessageBox, QScrollArea, QWidget)
+
+from PySide6.QtCore import Qt, QTimer, QRectF
+from PySide6.QtGui import QImageReader, QPixmap, QPainter, QPainterPath
+from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QComboBox, QMessageBox,
+                               QScrollArea, QWidget, QFrame, QStackedWidget, QButtonGroup, QSizePolicy)
 from toolboxcli.data.catalog import find_tool
 from toolboxcli.core.runners import RUNNERS, Step, Progress, Log, Done
 from toolboxcli.core.platform import OUTPUT_ROOT, unique_path
-from .common import label, button, run_job, reveal, error, configure_dialog
+from .common import (label, button, error, configure_dialog, ElidedLabel, JobPanel, title_case,
+                     open_file, open_files, open_folder, show_toast, main_window)
+from .catalog import action_label, running_label
+from .cards import icon_chip, tone_pill, sharp_pixmap
+from .icons import icon
+from .style import TONES, palette
+from . import motion
+
+PATH_KINDS = ("file", "files", "folder")
+PRESETS = {
+    ("compress_images", "target_kb"): ("50", "100", "200", "500"),
+    ("resize_pdf", "target_kb"): ("200", "500", "1000", "2000"),
+    ("pdf_to_jpg", "dpi"): ("150", "200", "300"),
+}
+# Report-style tools keep their window open so the results can be read.
+KEEP_OPEN = {"find_duplicates"}
+MAX_CHIPS = 60
+
+
+def readable_size(size):
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:,.0f} {unit}" if unit in ("B", "KB") else f"{size:,.2f} {unit}"
+        size /= 1024
+
+
+def thumbnail(path, size=44):
+    """A fast, rounded square preview; JPEG decoding is scaled down while reading."""
+    reader = QImageReader(str(path))
+    reader.setAutoTransform(True)
+    source = reader.size()
+    if source.isValid():
+        reader.setScaledSize(source.scaled(size * 2, size * 2, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+    image = reader.read()
+    if image.isNull():
+        return None
+    side = min(image.width(), image.height())
+    image = image.copy((image.width() - side) // 2, (image.height() - side) // 2, side, side).scaled(
+        size * 2, size * 2, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    pix = QPixmap(size * 2, size * 2)
+    pix.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    clip = QPainterPath()
+    clip.addRoundedRect(QRectF(0, 0, size * 2, size * 2), 22, 22)
+    painter.setClipPath(clip)
+    painter.drawImage(0, 0, image)
+    painter.end()
+    pix.setDevicePixelRatio(2)
+    return pix
+
+
+class FileChip(QFrame):
+    def __init__(self, path, tone, on_remove=None):
+        super().__init__()
+        self.path = Path(path)
+        self.setObjectName("fileChip")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(10, 8, 8, 8)
+        row.setSpacing(12)
+        self.thumb = label("", "iconChip")
+        self.thumb.setFixedSize(44, 44)
+        self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.thumb.setProperty("tone", tone)
+        kind = "folder" if self.path.is_dir() else ("file" if self.path.suffix.lower() == ".pdf" else "image")
+        self.thumb.setPixmap(sharp_pixmap(icon(kind, 44, palette()[tone], 2.4), 22))
+        row.addWidget(self.thumb)
+        text = QVBoxLayout()
+        text.setSpacing(1)
+        name = ElidedLabel(self.path.name or str(self.path))
+        name.setObjectName("fieldLabel")
+        name.setToolTip(str(self.path))
+        text.addWidget(name)
+        if self.path.is_dir():
+            meta = str(self.path.parent)
+        else:
+            try:
+                meta = f"{readable_size(self.path.stat().st_size)}  ·  {self.path.suffix.lstrip('.').upper()}"
+            except OSError:
+                meta = self.path.suffix.lstrip(".").upper()
+        detail = ElidedLabel(meta)
+        detail.setObjectName("muted")
+        text.addWidget(detail)
+        row.addLayout(text, 1)
+        if on_remove:
+            remove = button("✕", lambda: on_remove(str(self.path)))
+            remove.setObjectName("iconButton")
+            remove.setFixedSize(28, 28)
+            remove.setToolTip("Remove From List")
+            row.addWidget(remove)
+
+    def load_thumbnail(self):
+        pix = thumbnail(self.path)
+        if pix is not None:
+            self.thumb.setPixmap(pix)
+            self.thumb.setStyleSheet("background: transparent;")
 
 
 class ToolForm(QDialog):
     def __init__(self, parent, tool, selected=None):
         super().__init__(parent)
         self.tool = find_tool(tool.key)
+        self.desktop_tool = tool
+        self.tone = TONES.get(tool.category, "blue")
         self.setWindowTitle(tool.label)
-        configure_dialog(self, 780, 560, (560, 360))
+        configure_dialog(self, 860, 700, (600, 520))
+        self.setAcceptDrops(True)
         self.paths = {}
         self.fields = {}
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 28, 28, 28)
+        self.result_folder = None
+        self.chips = []
+        self.pending_thumbnails = []
+        self.summary = []
+        self.path_spec = next((s for s in self.tool.inputs if s.kind in PATH_KINDS), None)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        self.pages = QStackedWidget()
+        root.addWidget(self.pages)
+        self.form_page = self.build_form_page(tool)
+        self.job_page = self.build_job_page(tool)
+        self.pages.addWidget(self.form_page)
+        self.pages.addWidget(self.job_page)
+        self.thumb_timer = QTimer(self)
+        self.thumb_timer.setInterval(0)
+        self.thumb_timer.timeout.connect(self.next_thumbnail)
+        self.prefill(selected or [])
+        self.refresh_files()
+        self.rule.play()
+
+    # ── Layout ────────────────────────────────────────────────────────
+    def build_form_page(self, tool):
+        page = QWidget()
+        page.setObjectName("dialogPage")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(32, 28, 32, 24)
         layout.setSpacing(18)
-        layout.addWidget(label(tool.label, "title"))
-        layout.addWidget(label(tool.description, "subtitle", True))
+        header = QHBoxLayout()
+        header.setSpacing(18)
+        header.addWidget(icon_chip(tool.icon, self.tone, 60, 32), 0, Qt.AlignmentFlag.AlignTop)
+        heading = QVBoxLayout()
+        heading.setSpacing(4)
+        heading.addWidget(label(tool.label, "title"))
+        heading.addWidget(label(tool.description, "subtitle", True))
+        heading.addSpacing(4)
+        self.rule = motion.ColorRule(72, 4)
+        heading.addWidget(self.rule, 0, Qt.AlignmentFlag.AlignLeft)
+        header.addLayout(heading, 1)
+        layout.addLayout(header)
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        fields_panel = QWidget()
-        form = QFormLayout(fields_panel)
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        scroll.setWidget(fields_panel)
-        form.setSpacing(16)
-        for spec in self.tool.inputs:
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QWidget()
+        body.setObjectName("transparent")
+        self.body = QVBoxLayout(body)
+        self.body.setContentsMargins(0, 0, 6, 0)
+        self.body.setSpacing(16)
+        scroll.setWidget(body)
+        if self.path_spec:
+            self.body.addWidget(self.build_files_card())
+        options = [s for s in self.tool.inputs if s.kind not in PATH_KINDS]
+        if options:
+            self.body.addWidget(self.build_options_card(options))
+        self.body.addStretch()
+        layout.addWidget(scroll, 1)
+
+        footer = QHBoxLayout()
+        footer.setSpacing(10)
+        output = main_window(self.parent())
+        destination = getattr(output, "output_root", "") if output is not None else ""
+        note = ElidedLabel(f"New files are saved to  {destination}" if destination else "Results are saved as new files in your output folder.")
+        note.setObjectName("muted")
+        note.setToolTip(str(destination))
+        footer.addWidget(note, 1)
+        cancel = button("Cancel", self.reject)
+        cancel.setObjectName("quiet")
+        cancel.setFixedHeight(44)
+        footer.addWidget(cancel)
+        self.run_button = button(action_label(self.tool.key), self.start)
+        self.run_button.setObjectName("hero")
+        self.run_button.setMinimumHeight(48)
+        self.run_button.setMinimumWidth(240)
+        self.run_button.setDefault(True)
+        footer.addWidget(self.run_button)
+        layout.addLayout(footer)
+        return page
+
+    def build_files_card(self):
+        spec = self.path_spec
+        card = QFrame()
+        card.setObjectName("panel")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setSpacing(12)
+        top = QHBoxLayout()
+        top.setSpacing(10)
+        top.addWidget(label("Your folder" if spec.kind == "folder" else "Your files", "section"))
+        self.count_pill = tone_pill("", self.tone)
+        self.count_pill.setFixedHeight(22)
+        top.addWidget(self.count_pill)
+        top.addStretch()
+        self.pick_button = button("Choose", lambda: self.pick(spec))
+        top.addWidget(self.pick_button)
+        layout.addLayout(top)
+        layout.addWidget(label(title_case(spec.prompt), "muted", True))
+        self.empty = QFrame()
+        self.empty.setObjectName("emptyFiles")
+        empty_layout = QVBoxLayout(self.empty)
+        empty_layout.setContentsMargins(20, 22, 20, 22)
+        empty_layout.setSpacing(8)
+        hero = motion.HeroGraphic(72)
+        self.empty_graphic = hero
+        empty_layout.addWidget(hero, 0, Qt.AlignmentFlag.AlignHCenter)
+        hint = label("Drop a folder here, or choose one from your Desktop." if spec.kind == "folder"
+                     else "Drop files here, or choose them from your Desktop.", "muted", True)
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addWidget(hint)
+        layout.addWidget(self.empty)
+        self.chip_box = QWidget()
+        self.chip_box.setObjectName("transparent")
+        self.chip_layout = QVBoxLayout(self.chip_box)
+        self.chip_layout.setContentsMargins(0, 0, 0, 0)
+        self.chip_layout.setSpacing(8)
+        layout.addWidget(self.chip_box)
+        if self.tool.key == "rename_by_date":
+            layout.addWidget(label("This tool renames the original images in the selected folder and its subfolders.", "muted", True))
+        return card
+
+    def build_options_card(self, options):
+        card = QFrame()
+        card.setObjectName("panel")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(22, 18, 22, 20)
+        layout.setSpacing(10)
+        layout.addWidget(label("Options", "section"))
+        for spec in options:
+            layout.addSpacing(4)
+            layout.addWidget(label(spec.prompt, "fieldLabel", True))
             if spec.kind == "choice":
                 field = QComboBox()
-                field.addItems(spec.choices)
-                form.addRow(spec.prompt, field)
+                for choice in spec.choices:
+                    field.addItem(title_case(choice), choice)
+                field.setMinimumHeight(42)
+                layout.addWidget(field)
             else:
                 field = QLineEdit(spec.default)
+                field.setMinimumHeight(42)
                 if spec.kind == "password":
                     field.setEchoMode(QLineEdit.EchoMode.Password)
-                if spec.kind in ("file", "files", "folder"):
-                    field.setReadOnly(True)
-                    row = QHBoxLayout()
-                    row.addWidget(field)
-                    row.addWidget(button("Browse…", lambda _, s=spec, f=field: self.pick(s, f)))
-                    form.addRow(spec.prompt, row)
-                else:
-                    form.addRow(spec.prompt, field)
+                    field.setPlaceholderText("Type the password")
+                layout.addWidget(field)
+                presets = PRESETS.get((self.tool.key, spec.name))
+                if presets:
+                    layout.addLayout(self.preset_row(field, presets, "DPI" if spec.name == "dpi" else "KB"))
             self.fields[spec.name] = field
-            candidates = [str(p) for p in (selected or [])]
-            patterns = [pattern for _, extensions in spec.filetypes for pattern in extensions.split()]
-            if spec.kind == "folder" and len(candidates) == 1 and Path(candidates[0]).is_dir():
-                self.paths[spec.name] = candidates[0]
-                field.setText(candidates[0])
-            elif spec.kind in ("file", "files") and candidates and all(
-                    Path(p).is_file() and (not patterns or any(fnmatch(Path(p).name.lower(), pattern.lower()) for pattern in patterns)) for p in candidates):
-                if spec.kind == "files" or len(candidates) == 1:
-                    self.paths[spec.name] = candidates if spec.kind == "files" else candidates[0]
-                    field.setText("; ".join(candidates))
-        layout.addWidget(scroll, 1)
-        layout.addWidget(label("Results are saved as new files in your output folder.", "muted"))
-        if tool.key == "rename_by_date":
-            layout.addWidget(label("This tool renames images in the selected folder and its subfolders.", "muted", True))
-        layout.addWidget(button("Run tool", self.start, True))
+        return card
 
-    def pick(self, spec, field):
-        filters = ";;".join(f"{name} ({extensions})" for name, extensions in spec.filetypes)
+    def preset_row(self, field, presets, unit):
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        chips = []
+        for value in presets:
+            shown = f"{int(value) // 1000} MB" if unit == "KB" and int(value) >= 1000 else f"{value} {unit}"
+            chip = button(shown, lambda checked=False, v=value: field.setText(v))
+            chip.setObjectName("chip")
+            chip.setCheckable(True)
+            chip.setFixedHeight(30)
+            chip.setProperty("value", value)
+            group.addButton(chip)
+            chips.append(chip)
+            row.addWidget(chip)
+        row.addStretch()
+
+        def sync(text):
+            for chip in chips:
+                chip.setChecked(chip.property("value") == text.strip())
+        field.textChanged.connect(sync)
+        sync(field.text())
+        return row
+
+    def build_job_page(self, tool):
+        page = QWidget()
+        page.setObjectName("dialogPage")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(32, 24, 32, 24)
+        layout.setSpacing(12)
+        self.job_panel = JobPanel(running_label(self.tool.key), glyph=tool.icon)
+        self.job_panel.auto_close = self.tool.key not in KEEP_OPEN
+        self.job_panel.succeeded.connect(self.job_succeeded)
+        self.job_panel.failed.connect(self.job_failed)
+        layout.addWidget(self.job_panel, 1)
+        self.after_row = QWidget()
+        self.after_row.setObjectName("transparent")
+        after = QHBoxLayout(self.after_row)
+        after.setContentsMargins(0, 0, 0, 0)
+        after.addStretch()
+        self.back_button = button("Try again", self.back_to_form)
+        after.addWidget(self.back_button)
+        self.done_button = button("Close", self.accept, True)
+        self.done_button.setMinimumWidth(140)
+        after.addWidget(self.done_button)
+        after.addStretch()
+        self.after_row.hide()
+        layout.addWidget(self.after_row)
+        return page
+
+    # ── Files ─────────────────────────────────────────────────────────
+    def patterns(self, spec):
+        return [pattern for _, extensions in spec.filetypes for pattern in extensions.split()]
+
+    def accepts(self, spec, path):
+        path = Path(path)
         if spec.kind == "folder":
-            value = QFileDialog.getExistingDirectory(self, spec.prompt)
-        elif spec.kind == "files":
-            value, _ = QFileDialog.getOpenFileNames(self, spec.prompt, "", filters)
-        else:
-            value, _ = QFileDialog.getOpenFileName(self, spec.prompt, "", filters)
+            return path.is_dir()
+        patterns = self.patterns(spec)
+        return path.is_file() and (not patterns or any(fnmatch(path.name.lower(), p.lower()) for p in patterns))
+
+    def prefill(self, selected):
+        candidates = [str(p) for p in selected]
+        for spec in self.tool.inputs:
+            if spec.kind == "folder" and len(candidates) == 1 and Path(candidates[0]).is_dir():
+                self.set_path(spec, candidates[0])
+            elif spec.kind in ("file", "files") and candidates and all(self.accepts(spec, p) for p in candidates):
+                if spec.kind == "files" or len(candidates) == 1:
+                    self.set_path(spec, candidates if spec.kind == "files" else candidates[0])
+
+    def set_path(self, spec, value):
         if value:
             self.paths[spec.name] = value
-            field.setText("; ".join(value) if isinstance(value, list) else value)
+        else:
+            self.paths.pop(spec.name, None)
 
+    def selected_list(self):
+        if not self.path_spec:
+            return []
+        value = self.paths.get(self.path_spec.name)
+        if not value:
+            return []
+        return list(value) if isinstance(value, list) else [value]
+
+    def pick(self, spec):
+        filters = ";;".join(f"{name} ({extensions})" for name, extensions in spec.filetypes)
+        if spec.kind == "folder":
+            value = open_folder(self, spec.prompt)
+        elif spec.kind == "files":
+            value = open_files(self, spec.prompt, filters)
+        else:
+            value = open_file(self, spec.prompt, filters)
+        if value:
+            self.set_path(spec, value)
+            self.refresh_files(animate=True)
+
+    def remove_path(self, path):
+        spec = self.path_spec
+        remaining = [p for p in self.selected_list() if p != path]
+        self.set_path(spec, remaining if spec.kind == "files" else None)
+        self.refresh_files()
+
+    def refresh_files(self, animate=False):
+        spec = self.path_spec
+        paths = self.selected_list()
+        count = len(paths)
+        self.run_button.setText(title_case(action_label(self.tool.key, count or 2)))
+        if not spec:
+            return
+        self.thumb_timer.stop()
+        self.pending_thumbnails = []
+        self.chips = []
+        while self.chip_layout.count():
+            item = self.chip_layout.takeAt(0)
+            if item.widget():
+                item.widget().hide()
+                item.widget().deleteLater()
+        noun = "folder" if spec.kind == "folder" else ("PDF" if "pdf" in spec.prompt.lower() else "image")
+        self.count_pill.setText(f"{count} {noun.upper()}{'S' if count != 1 else ''}" if count else "NONE YET")
+        self.pick_button.setText(title_case(("Change " if count else "Choose ") + ("folder" if spec.kind == "folder" else "files" if spec.kind == "files" else "file")))
+        self.empty.setVisible(count == 0)
+        self.chip_box.setVisible(count > 0)
+        for path in paths[:MAX_CHIPS]:
+            chip = FileChip(path, self.tone, self.remove_path if spec.kind == "files" and count > 1 else None)
+            self.chip_layout.addWidget(chip)
+            self.chips.append(chip)
+            if Path(path).is_file() and Path(path).suffix.lower() != ".pdf":
+                self.pending_thumbnails.append(chip)
+        if count > MAX_CHIPS:
+            self.chip_layout.addWidget(label(f"And {count - MAX_CHIPS} more files", "muted"))
+        if animate:
+            motion.stagger(self.chips, step=35, duration=260)
+        if self.pending_thumbnails:
+            self.thumb_timer.start()
+
+    def next_thumbnail(self):
+        if not self.pending_thumbnails:
+            self.thumb_timer.stop()
+            return
+        chip = self.pending_thumbnails.pop(0)
+        try:
+            chip.load_thumbnail()
+        except RuntimeError:
+            pass
+
+    def dragEnterEvent(self, event):
+        urls = event.mimeData().urls()
+        if self.path_spec and self.pages.currentWidget() is self.form_page and urls and all(u.isLocalFile() for u in urls):
+            event.acceptProposedAction()
+            self.set_dragging(True)
+        else:
+            event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self.set_dragging(False)
+        event.accept()
+
+    def set_dragging(self, active):
+        if not self.path_spec:
+            return
+        self.empty.setProperty("dragging", active)
+        self.empty.style().unpolish(self.empty)
+        self.empty.style().polish(self.empty)
+        self.empty_graphic.set_dragging(active)
+
+    def dropEvent(self, event):
+        self.set_dragging(False)
+        spec = self.path_spec
+        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+        usable = [str(Path(p).resolve()) for p in paths if self.accepts(spec, p)]
+        if not usable:
+            error(self, "These files don't work with this tool. " + spec.prompt + ".")
+            return
+        if spec.kind == "files":
+            value = list(dict.fromkeys(usable))
+        else:
+            value = usable[0]
+        self.set_path(spec, value)
+        self.refresh_files(animate=True)
+        event.acceptProposedAction()
+
+    # ── Running ───────────────────────────────────────────────────────
     def start(self):
         values = {}
         try:
             for spec in self.tool.inputs:
-                field = self.fields[spec.name]
-                if spec.kind in ("file", "files", "folder"):
+                if spec.kind in PATH_KINDS:
                     if not self.paths.get(spec.name):
                         raise ValueError(spec.prompt)
                     values[spec.name] = self.paths[spec.name]
-                else:
-                    values[spec.name] = field.currentText() if spec.kind == "choice" else field.text()
+                    continue
+                field = self.fields[spec.name]
+                values[spec.name] = field.currentData() if spec.kind == "choice" else field.text().strip()
                 if spec.name in ("target_kb", "dpi"):
-                    n = int(values[spec.name])
+                    try:
+                        n = int(values[spec.name])
+                    except ValueError:
+                        raise ValueError("Use a whole number, like 100.") from None
                     if n <= 0 or (spec.name == "dpi" and n > 600):
                         raise ValueError("Use a positive size and a DPI between 1 and 600.")
             if self.tool.key == "rename_by_date" and QMessageBox.question(
-                self, "Rename original files?", "Rename images in this folder and all its subfolders?"
+                self, "Rename Original Files?", "Rename images in this folder and all its subfolders?"
             ) != QMessageBox.StandardButton.Yes:
                 return
         except ValueError as exc:
             error(self, exc)
             return
-        output = self.parent().output_root
+        owner = main_window(self.parent())
+        output = owner.output_root if owner is not None else str(Path.home() / "Documents" / "Rahul's Toolbox")
+        key = self.tool.key
+        summary = self.summary
+        summary.clear()
 
         def work(progress, message):
             token = OUTPUT_ROOT.set(Path(output))
             result = None
             try:
-                if self.tool.key == "resize_pdf":
+                if key == "resize_pdf":
                     from .operations import compress_pdf
                     folder = Path(output) / "Compressed PDF"
                     folder.mkdir(parents=True, exist_ok=True)
                     destination = unique_path(folder / Path(values["file"]).name)
                     path, before, after, reached = compress_pdf(values["file"], destination, values["target_kb"], progress)
                     message(f"{before / 1024:,.1f} KB → {after / 1024:,.1f} KB")
+                    summary.append(f"{before / 1024:,.0f} KB → {after / 1024:,.0f} KB" + ("" if reached else " (smallest possible)"))
                     message("Target reached." if reached else "Saved the smallest result. This document could not reach the requested target.")
                     return folder
-                for event in RUNNERS[self.tool.key](**values):
+                for event in RUNNERS[key](**values):
                     if isinstance(event, Progress):
                         progress(event.done, event.total)
                     elif isinstance(event, (Step, Log)):
                         message(event.text)
                     elif isinstance(event, Done):
                         message(event.summary)
+                        summary.append(event.summary)
                         result = event.folder
             finally:
                 OUTPUT_ROOT.reset(token)
             return result
-        run_job(self, self.windowTitle(), work,
-                lambda path: reveal(path) if path else None)
+
+        self.after_row.hide()
+        self.job_panel.title = running_label(key, len(self.selected_list()) or 1)
+        self.pages.setCurrentWidget(self.job_page)
+        motion.fade_in(self.job_panel, 240)
+        self.job_panel.start(work)
+
+    def record(self, status):
+        owner = main_window(self.parent())
+        if owner is not None:
+            owner.record_job(self.windowTitle(), status)
+
+    def job_succeeded(self, result):
+        self.record("Completed")
+        self.result_folder = result
+        if self.tool.key in KEEP_OPEN:
+            self.back_button.hide()
+            self.done_button.setText("Done")
+            self.after_row.show()
+            motion.fade_in(self.after_row)
+            return
+        QTimer.singleShot(1700 if motion.enabled() else 500, self, self.finish)
+
+    def finish(self):
+        detail = self.summary[-1] if self.summary else ""
+        show_toast(self, f"{self.desktop_tool.label} · Done", detail, self.result_folder)
+        self.accept()
+
+    def job_failed(self, message):
+        self.record("Failed")
+        self.back_button.show()
+        self.done_button.setText("Close")
+        self.after_row.show()
+        motion.fade_in(self.after_row)
+
+    def back_to_form(self):
+        self.pages.setCurrentWidget(self.form_page)
+        motion.fade_in(self.form_page, 220)
+
+    def reject(self):
+        if not self.job_panel.running():
+            self.thumb_timer.stop()
+            super().reject()
+
+    def closeEvent(self, event):
+        if self.job_panel.running():
+            event.ignore()
+        else:
+            event.accept()

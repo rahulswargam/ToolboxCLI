@@ -2,7 +2,9 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QCheckBox,
     QFileDialog, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
-from .common import label, button, run_job, configure_dialog
+from .common import label, button, run_job, configure_dialog, open_folder, show_toast
+from .cards import icon_chip
+from . import motion
 from .operations import scan_duplicates, recycle_duplicates
 
 
@@ -16,8 +18,18 @@ class DuplicateDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(26, 26, 26, 26)
         layout.setSpacing(16)
-        layout.addWidget(label("A cleaner folder. Nothing lost.", "title"))
-        layout.addWidget(label("Find identical contents across all file types, even with different names. Keep one original and review each copy.", "subtitle", True))
+        header = QHBoxLayout()
+        header.setSpacing(16)
+        header.addWidget(icon_chip("copy", "green", 52, 28), 0, Qt.AlignmentFlag.AlignTop)
+        heading = QVBoxLayout()
+        heading.setSpacing(4)
+        heading.addWidget(label("A cleaner folder. Nothing lost.", "title"))
+        heading.addWidget(label("Find identical contents across all file types, even with different names. Keep one original and review each copy.", "subtitle", True))
+        rule = motion.ColorRule(72, 4)
+        heading.addWidget(rule, 0, Qt.AlignmentFlag.AlignLeft)
+        header.addLayout(heading, 1)
+        layout.addLayout(header)
+        rule.play()
         row = QHBoxLayout()
         self.folder = QLineEdit()
         self.folder.setReadOnly(True)
@@ -29,12 +41,12 @@ class DuplicateDialog(QDialog):
         self.scan_button = button("Scan folder", self.scan, True)
         row.addWidget(self.scan_button)
         layout.addLayout(row)
-        self.recursive = QCheckBox("Include subfolders")
+        self.recursive = QCheckBox("Include Subfolders")
         layout.addWidget(self.recursive)
         self.summary = label("Choose a folder to begin. Matching filenames alone never trigger removal.", "muted", True)
         layout.addWidget(self.summary)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Remove", "Duplicate copy", "Original to keep", "Size"])
+        self.table.setHorizontalHeaderLabels(["Remove", "Duplicate Copy", "Original to Keep", "Size"])
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -50,7 +62,7 @@ class DuplicateDialog(QDialog):
         layout.addWidget(label("Files can be restored from the Windows Recycle Bin. Original copies are kept.", "muted", True))
 
     def choose_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Choose folder")
+        folder = open_folder(self, "Choose folder")
         if folder:
             self.folder.setText(folder)
             self.duplicates = []
@@ -83,7 +95,7 @@ class DuplicateDialog(QDialog):
         self.summary.setText(f"{total} files scanned  ·  {len(self.duplicates)} identical copies  ·  {size:,.2f} MB recoverable" + (f"  ·  {len(warnings)} skipped" if warnings else ""))
         self.recycle_button.setEnabled(bool(self.duplicates))
         if warnings:
-            QMessageBox.information(self, "Files skipped", "\n".join(warnings[:30]))
+            QMessageBox.information(self, "Files Skipped", "\n".join(warnings[:30]))
 
     def select_all(self, checked):
         for row in range(self.table.rowCount()):
@@ -93,13 +105,14 @@ class DuplicateDialog(QDialog):
         items = [d for row, d in enumerate(self.duplicates) if self.table.item(row, 0).checkState() == Qt.CheckState.Checked]
         if not items:
             return
-        if QMessageBox.question(self, "Move duplicate copies?", f"Move {len(items)} selected duplicate copies to the Recycle Bin? Originals will remain in place.") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, "Move Duplicate Copies?", f"Move {len(items)} selected duplicate copies to the Recycle Bin? Originals will remain in place.") != QMessageBox.StandardButton.Yes:
             return
-        def finished(result):
-            removed, errors = result
-            QMessageBox.information(self, "Cleanup finished", f"Moved {len(removed)} copies to the Recycle Bin." + ("\n\n" + "\n".join(errors[:20]) if errors else ""))
-            self.duplicates = []
-            self.table.setRowCount(0)
-            self.recycle_button.setEnabled(False)
-            self.summary.setText("Cleanup complete. Scan again to refresh the folder.")
-        run_job(self, "Remove duplicate files", lambda progress, message: recycle_duplicates(items, self.scanned_folder, progress), finished)
+        outcome = []
+        if not run_job(self, "Remove duplicate files", lambda progress, message: recycle_duplicates(items, self.scanned_folder, progress), outcome.append):
+            return
+        removed, errors = outcome[0]
+        if errors:
+            QMessageBox.warning(self, "Some Copies Were Skipped", "\n".join(errors[:20]))
+        # Cleanup finished: close this tool and confirm on the dashboard.
+        show_toast(self, "Cleanup Finished", f"Moved {len(removed)} copies to the Recycle Bin.", tone="green")
+        self.accept()

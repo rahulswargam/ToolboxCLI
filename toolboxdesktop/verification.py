@@ -15,7 +15,7 @@ def self_test(folder: Path):
         import fitz
         from .app import MainWindow
         from .catalog import TOOLS
-        from .style import STYLE
+        from .style import apply_theme
         from .forms import ToolForm
         from .pdf_editor import PdfEditor
         from .duplicates import DuplicateDialog
@@ -27,7 +27,7 @@ def self_test(folder: Path):
         QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(folder / "settings"))
         app = QApplication.instance() or QApplication([])
         app.setStyle("Fusion")
-        app.setStyleSheet(STYLE)
+        apply_theme(app, "dark")
         window = MainWindow(settings_dir=folder / "settings")
         window.output_root = str(folder)
         window.show()
