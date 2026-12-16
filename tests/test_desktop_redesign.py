@@ -189,3 +189,57 @@ def test_single_file_tools_offer_a_change_tile(window, tmp_path, monkeypatch):
     form.add_tile.clicked.emit()
     assert Path(form.paths["file"]) == Path(pdfs[1])
     form.reject()
+
+
+def _wheel(widget, steps=-1):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    center = QPointF(widget.rect().center())
+    event = QWheelEvent(center, QPointF(widget.mapToGlobal(QPoint(int(center.x()), int(center.y())))), QPoint(0, 0),
+                        QPoint(0, 120 * steps), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                        Qt.ScrollPhase.NoScrollPhase, False)
+    QApplication.sendEvent(widget, event)
+
+
+def test_scrolling_over_settings_dropdowns_never_changes_them(window):
+    window.resize(1100, 520)
+    window.show()
+    window.navigate("Settings")
+    QApplication.processEvents()
+    before = {box: box.currentIndex() for box in (window.theme_choice, window.motion_choice, window.sound_choice)}
+    for box in before:
+        box.setFocus()
+        for steps in (-1, -3, 2):
+            _wheel(box, steps)
+    QApplication.processEvents()
+    assert {box: box.currentIndex() for box in before} == before
+    assert all(not box.itemIcon(i).isNull() for box in before for i in range(box.count()))
+    # Picking from the list still works.
+    window.theme_choice.setCurrentIndex(window.theme_choice.findData("dark"))
+    assert window.active_theme == "dark" and window.settings.value("theme") == "dark"
+
+
+def test_number_boxes_ignore_the_wheel_until_clicked(window):
+    from toolboxdesktop.common import NumberBox
+    box = NumberBox()
+    box.setRange(1, 50)
+    box.setValue(10)
+    box.show()
+    _wheel(box, 1)
+    assert box.value() == 10
+    box.setFocus()
+    QApplication.processEvents()
+    if box.hasFocus():  # offscreen windows may not take focus
+        _wheel(box, 1)
+        assert box.value() == 11
+
+
+def test_tool_option_dropdowns_are_scroll_safe(window):
+    from toolboxdesktop.common import SelectBox
+    form = window.create_tool_dialog(tool("images_to_pdf"))
+    field = form.fields["mode"]
+    assert isinstance(field, SelectBox)
+    index = field.currentIndex()
+    _wheel(field, -2)
+    assert field.currentIndex() == index
+    form.reject()

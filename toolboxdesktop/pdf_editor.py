@@ -8,7 +8,8 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QSplitter, QLi
     QListWidgetItem, QAbstractItemView, QFileDialog, QComboBox, QLineEdit, QSpinBox,
     QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsItem, QFormLayout,
     QWidget, QMessageBox)
-from .common import label, button, run_job, error, configure_dialog, ElidedLabel, open_file, open_files, show_toast
+from .common import (label, button, run_job, error, configure_dialog, ElidedLabel, open_file, open_files, show_toast,
+                     SelectBox, NumberBox)
 from .catalog import action_label
 from .cards import icon_chip
 from .style import TONES
@@ -90,7 +91,7 @@ class PdfEditor(QDialog):
             self.layout.addWidget(self.pages, 1)
         actions = QHBoxLayout()
         if tool.key == "rotate_pdf":
-            self.angle = QComboBox()
+            self.angle = SelectBox()
             self.angle.addItems(["90° Clockwise", "180°", "270° Clockwise"])
             actions.addWidget(self.angle)
             actions.addWidget(button("Select all", self.pages.selectAll))
@@ -121,7 +122,7 @@ class PdfEditor(QDialog):
         self.name = QLineEdit()
         self.name.setPlaceholderText("Type your full name")
         controls.addWidget(self.name)
-        self.font_choice = QComboBox()
+        self.font_choice = SelectBox()
         available = QFontDatabase.families()
         fonts = [f for f in ("Segoe Script", "Lucida Handwriting", "Brush Script MT", "Gabriola") if f in available]
         self.font_choice.addItems(fonts or ["Segoe UI"])
@@ -130,7 +131,7 @@ class PdfEditor(QDialog):
         controls.addWidget(label("or", "muted"))
         controls.addWidget(button("Import signature PNG…", self.import_signature))
         controls.addWidget(label("Width (% of page)", "muted"))
-        self.signature_width = QSpinBox()
+        self.signature_width = NumberBox()
         self.signature_width.setRange(5, 70)
         self.signature_width.setValue(30)
         self.signature_width.valueChanged.connect(self.scale_signature)

@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QFrame, QHBox
     QVBoxLayout, QGridLayout, QLineEdit, QScrollArea, QStackedWidget,
     QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QLayout)
 from .catalog import TOOLS
-from .common import label, button, reveal, error, title_case, open_files, open_folder
+from .common import label, button, reveal, error, title_case, open_files, open_folder, SelectBox
+from .icons import icon
 from .icons import brand_icon
 from .style import apply_theme, system_theme, font_family, palette
 from .preferences import Preferences
@@ -493,7 +494,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.settings_rule, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(label(title_case("A few preferences. A workspace that feels like yours."), "subtitle"))
         content = self.setting_card(layout, "Appearance", "Google colors in light or dark. Choose one, or let Windows decide.")
-        self.theme_choice = QComboBox()
+        self.theme_choice = SelectBox()
         for text, value in (("Dark", "dark"), ("Light", "light"), ("Auto · Follow Windows", "auto")):
             self.theme_choice.addItem(text, value)
         self.theme_choice.setCurrentIndex(self.theme_choice.findData(self.theme_mode))
@@ -503,7 +504,7 @@ class MainWindow(QMainWindow):
         self.theme_description = label("", "muted", True)
         content.addWidget(self.theme_description)
         content = self.setting_card(layout, "Motion", "Animations stay light, but older PCs can turn them down to static frames.")
-        self.motion_choice = QComboBox()
+        self.motion_choice = SelectBox()
         for text, value in (("Auto · Based on This PC", "auto"), ("Full Motion", "full"), ("Reduced Motion", "reduced")):
             self.motion_choice.addItem(text, value)
         self.motion_choice.setCurrentIndex(self.motion_choice.findData(self.motion_mode))
@@ -515,7 +516,7 @@ class MainWindow(QMainWindow):
         content = self.setting_card(layout, "Sounds", "A short chime plays when a job finishes, and a soft tone if it can't.")
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.sound_choice = QComboBox()
+        self.sound_choice = SelectBox()
         for text, value in (("Sounds On", True), ("Sounds Off", False)):
             self.sound_choice.addItem(text, value)
         self.sound_choice.setCurrentIndex(0 if sound.enabled() else 1)
@@ -524,6 +525,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.sound_choice, 1)
         row.addWidget(button("Play preview", lambda: sound.play("success", force=True)))
         content.addLayout(row)
+        self.refresh_choice_icons()
         fields = self.setting_card(layout, "Files & preferences", "New files are always saved as copies. Your originals are never changed.")
         fields.addWidget(label("OUTPUT FOLDER", "accentEyebrow"))
         self.output_label = label(self.output_root, "muted", True)
@@ -568,9 +570,20 @@ class MainWindow(QMainWindow):
         if self.theme_mode == "auto":
             self.update_theme()
 
+    def refresh_choice_icons(self):
+        """Give each Settings option a small glyph in the current theme's accent color."""
+        glyphs = {self.theme_choice: {"dark": "moon", "light": "sun", "auto": "auto"},
+                  self.motion_choice: {"auto": "auto", "full": "sparkle", "reduced": "still"},
+                  self.sound_choice: {True: "sound", False: "mute"}}
+        tint = palette()["primary"]
+        for box, kinds in glyphs.items():
+            for index in range(box.count()):
+                box.setItemIcon(index, icon(kinds[box.itemData(index)], 40, tint, 2.6))
+
     def update_theme(self):
         self.active_theme = system_theme(QApplication.instance()) if self.theme_mode == "auto" else self.theme_mode
         apply_theme(QApplication.instance(), self.active_theme)
+        self.refresh_choice_icons()
         self.refresh_brand()
         self.refresh_history()
         self.populate()

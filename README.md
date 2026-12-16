@@ -1,6 +1,6 @@
 # 🧰 RAHUL'S TOOLBOX
 
-## Windows desktop application — v3.4.4
+## Windows desktop application — v3.4.5
 
 A native **Qt / PySide6 Windows desktop application** for everyday PDF, image
 and file tasks: sixteen local tools in a Google-colored dashboard with Google
@@ -8,7 +8,16 @@ Sans type, searchable tool cards, favorites, recent activity, background
 processing and a configurable output folder. Files never leave your PC. The
 original terminal application is also available (documented below).
 
-**What's new in 3.4.4**
+**What's new in 3.4.5**
+
+* **Scroll-safe dropdowns:** scrolling over a dropdown, such as Appearance,
+  Motion or Sounds in Settings, scrolls the page instead of changing the
+  value. A value changes only when you open the list and pick an option.
+  Number boxes ignore the wheel until you click into them.
+* **Nicer dropdowns:** a chevron that turns as the list opens, a rounded list
+  with highlighted options, and an icon for each Settings option.
+
+**Added in 3.4.4**
 
 * **Choose files in the drop area:** click the dashed area, or its
   **Choose Images**, **Choose PDF** or **Choose Folder** button, instead of a
@@ -60,8 +69,8 @@ original terminal application is also available (documented below).
 * **Desktop first:** file pickers open on your Desktop.
 * **Title Case** for headings, buttons, navigation and field labels.
 
-Download it from the [v3.4.4 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.4),
-or read the [3.4.4](docs/releases/v3.4.4.md), [3.4.3](docs/releases/v3.4.3.md), [3.4.2](docs/releases/v3.4.2.md),
+Download it from the [v3.4.5 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.5),
+or read the [3.4.5](docs/releases/v3.4.5.md), [3.4.4](docs/releases/v3.4.4.md), [3.4.3](docs/releases/v3.4.3.md), [3.4.2](docs/releases/v3.4.2.md),
 [3.4.1](docs/releases/v3.4.1.md) and [3.4.0](docs/releases/v3.4.0.md) release notes.
 
 ### Workspace, themes and file suggestions
@@ -124,6 +133,8 @@ window closes and the dashboard shows a notice with **Open Folder**. The run
 button names the job, such as **Compress Image** or **Compress Images**. File
 pickers open on the Desktop. In **Settings → Motion**, choose **Full Motion**,
 **Reduced Motion**, or **Auto**, which reduces motion on 1–2 core PCs.
+Since 3.4.5, dropdowns change only when you pick an option from their list;
+scrolling over them scrolls the page.
 
 Since 3.4.1, a tool window shows the files you choose as preview tiles in
 columns that adapt to the window width: about four across at the default size,
@@ -162,8 +173,8 @@ the original monochrome outline.
 
 ### Install on Windows 10 / 11 (64-bit)
 
-Download **RahulsToolbox-3.4.4-Setup.exe** from the
-[v3.4.4 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.4)
+Download **RahulsToolbox-3.4.5-Setup.exe** from the
+[v3.4.5 release](https://github.com/rahulswargam/ToolboxCLI/releases/tag/v3.4.5)
 and follow the setup wizard.
 The installer bundles Python, Qt and the PDF/image libraries. No separate
 Python, pip, Office, Adobe Reader or network connection is needed at runtime.
@@ -219,7 +230,7 @@ powershell -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
 Outputs: `dist/RahulsToolbox/RahulsToolbox.exe`,
-`release/RahulsToolbox-3.4.4-Setup.exe` and the matching source ZIP.
+`release/RahulsToolbox-3.4.5-Setup.exe` and the matching source ZIP.
 Keep the entire portable `dist/RahulsToolbox` folder together.
 Build scripts use PyInstaller and Inno Setup; dependency versions are recorded
 in `requirements-desktop.lock.txt`. Third-party notices and collected license
@@ -235,12 +246,12 @@ for the original tools. `packaging/` contains reproducible build scripts.
 ### Branches and releases
 
 `dev` is the integration branch. Tested releases are promoted to `prod` and
-tagged with their version, such as `v3.4.4`. GitHub Releases carry the Windows
+tagged with their version, such as `v3.4.5`. GitHub Releases carry the Windows
 installer, matching source archive and SHA-256 checksums. Generated builds,
 virtual environments, local settings, downloaded QA documents and test caches
 are excluded from Git.
 
-See [the v3.4.4 release notes](docs/releases/v3.4.4.md) and
+See [the v3.4.5 release notes](docs/releases/v3.4.5.md) and
 [form-filling research](docs/form-filling-research.md).
 
 ---

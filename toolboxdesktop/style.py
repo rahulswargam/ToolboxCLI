@@ -159,8 +159,15 @@ QLineEdit, QComboBox, QSpinBox, QListWidget, QTableWidget, QTextEdit {
 }
 QLineEdit:hover, QComboBox:hover, QSpinBox:hover { border-color: $muted; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QTextEdit:focus { border: 2px solid $primary; padding: 8px 11px; }
-QComboBox::drop-down { border: none; width: 28px; }
-QComboBox QAbstractItemView { background: $surface; color: $text; border: 1px solid $border; border-radius: 8px; padding: 4px; selection-background-color: $container; selection-color: $on_container; outline: none; }
+QComboBox { padding-right: 40px; }
+QComboBox:on { border: 2px solid $primary; padding: 8px 39px 8px 11px; background: $blue_bg; }
+QComboBox::drop-down { border: none; width: 40px; }
+QComboBox::down-arrow { image: none; width: 0; height: 0; }
+QComboBox QAbstractItemView { background: $surface; color: $text; border: 1px solid $border; border-radius: 12px; padding: 6px; selection-background-color: $container; selection-color: $on_container; outline: none; }
+QFrame#selectPopup { background: transparent; border: none; padding: 0; margin: 0; }
+QListView#selectList::item { min-height: 34px; padding: 4px 10px; border-radius: 8px; }
+QListView#selectList::item:hover { background: $raised; color: $text; }
+QListView#selectList::item:selected { background: $container; color: $on_container; }
 QTextEdit#log { font-family: '$mono'; font-size: 12px; background: $raised; border: none; color: $muted; }
 QScrollArea { border: none; background: transparent; }
 QScrollArea > QWidget > QWidget { background: transparent; }

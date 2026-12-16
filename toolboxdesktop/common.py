@@ -4,10 +4,12 @@ import re
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Qt, QUrl, QSize, QStandardPaths, QTimer
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import (QObject, QThread, Signal, Qt, QUrl, QSize, QStandardPaths, QTimer, QPointF,
+                            QVariantAnimation, QEasingCurve)
+from PySide6.QtGui import QDesktopServices, QPainter, QPen, QColor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QWidget,
-                              QTextEdit, QMessageBox, QApplication, QSizePolicy, QFileDialog)
+                              QTextEdit, QMessageBox, QApplication, QSizePolicy, QFileDialog,
+                              QComboBox, QListView, QSpinBox)
 
 from . import motion, sound
 
@@ -91,6 +93,85 @@ def configure_dialog(dialog, width=1000, height=680, minimum=(640, 400)):
     available = screen.availableGeometry()
     dialog.setMinimumSize(min(minimum[0], available.width()-48), min(minimum[1], available.height()-80))
     dialog.resize(min(width, available.width()-64), min(height, available.height()-96))
+
+
+class SelectBox(QComboBox):
+    """A dropdown that only changes when you pick an option.
+
+    The mouse wheel scrolls the page instead of flipping through values, and a
+    chevron turns as the list opens and closes.
+    """
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setView(QListView())
+        self.view().setObjectName("selectList")
+        # Let the list's rounded corners show instead of a square popup frame.
+        container = self.view().parentWidget()
+        if container is not None:
+            container.setObjectName("selectPopup")
+            container.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+            container.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint, True)
+            container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMinimumHeight(44)
+        self.setIconSize(QSize(20, 20))
+        self.turn = 0.0
+        self.turn_anim = QVariantAnimation(self)
+        self.turn_anim.setDuration(220)
+        self.turn_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.turn_anim.valueChanged.connect(self._set_turn)
+
+    def _set_turn(self, value):
+        self.turn = float(value)
+        self.update()
+
+    def _rotate(self, target):
+        if not motion.enabled():
+            self._set_turn(target)
+            return
+        self.turn_anim.stop()
+        self.turn_anim.setStartValue(self.turn)
+        self.turn_anim.setEndValue(target)
+        self.turn_anim.start()
+
+    def wheelEvent(self, event):
+        event.ignore()  # let the surrounding page scroll
+
+    def showPopup(self):
+        self._rotate(1.0)
+        super().showPopup()
+
+    def hidePopup(self):
+        super().hidePopup()
+        self._rotate(0.0)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        from .style import palette
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(QColor(palette()["primary"]), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        # Full size in forms; scaled down inside small PDF form fields.
+        scale = min(1.0, self.height() / 36)
+        p.translate(QPointF(self.width() - max(8.0, 24 * scale), self.height() / 2))
+        p.scale(scale, scale)
+        p.rotate(180 * self.turn)
+        p.drawPolyline([QPointF(-5, -2.5), QPointF(0, 2.5), QPointF(5, -2.5)])
+        p.end()
+
+
+class NumberBox(QSpinBox):
+    """A number field that ignores the mouse wheel until you click into it."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def wheelEvent(self, event):
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
 
 
 def label(text, name="", wrap=False):

@@ -12,7 +12,8 @@ from PySide6.QtWidgets import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QSpli
     QScrollArea, QGraphicsScene, QGraphicsPixmapItem, QGraphicsItem, QTabWidget,
     QListWidget, QListWidgetItem, QFileDialog, QLineEdit, QTextEdit, QComboBox,
     QSizePolicy, QCheckBox, QRadioButton, QSpinBox, QInputDialog, QMessageBox, QProgressBar, QToolBar)
-from .common import label, button, configure_dialog, error, Worker, run_job, ElidedLabel, open_file, show_toast
+from .common import (label, button, configure_dialog, error, Worker, run_job, ElidedLabel, open_file, show_toast,
+                     SelectBox, NumberBox)
 from .catalog import action_label
 from .cards import icon_chip
 from .operations import open_pdf
@@ -162,7 +163,7 @@ class PdfWorkspace(QDialog):
             self.mode_buttons[mode] = b
             manual_controls.addWidget(b)
         manual_controls.addWidget(label("Manual text size", "muted"))
-        self.font_size = QSpinBox()
+        self.font_size = NumberBox()
         self.font_size.setRange(6, 72)
         self.font_size.setValue(12)
         self.font_size.valueChanged.connect(self.change_font)
@@ -202,7 +203,7 @@ class PdfWorkspace(QDialog):
         self.name = QLineEdit()
         self.name.setPlaceholderText("Your full name")
         controls.addWidget(self.name)
-        self.font_choice = QComboBox()
+        self.font_choice = SelectBox()
         fonts = QFontDatabase.families()
         self.font_choice.addItems([f for f in ("Segoe Script", "Lucida Handwriting", "Brush Script MT", "Gabriola") if f in fonts] or ["Segoe UI"])
         controls.addWidget(self.font_choice)
@@ -364,7 +365,7 @@ class PdfWorkspace(QDialog):
             widget.setChecked(bool(value) and value != "Off")
             widget.toggled.connect(lambda checked, f=field: self.set_field(f, checked))
         elif field["kind"] == "choice":
-            widget = QComboBox()
+            widget = SelectBox()
             widget.addItems([str(choice) for choice in field["choices"]])
             widget.setCurrentText(str(value or ""))
             widget.currentTextChanged.connect(lambda text, f=field: self.set_field(f, text))

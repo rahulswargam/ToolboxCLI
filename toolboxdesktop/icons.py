@@ -36,6 +36,33 @@ def paint_glyph(p, kind):
         p.drawPolyline([QPoint(*x) for x in [(7,30),(17,21),(23,26),(29,19),(34,24)]])
     elif kind == "folder":
         p.drawPolyline([QPoint(*x) for x in [(5,13),(5,8),(16,8),(20,13),(35,13),(35,33),(5,33),(5,13)]])
+    elif kind == "sun":
+        p.drawEllipse(QRectF(13, 13, 14, 14))
+        for i in range(8):
+            p.save(); p.translate(20, 20); p.rotate(i * 45); p.drawLine(0, -11, 0, -15); p.restore()
+    elif kind == "moon":
+        moon = QPainterPath(); moon.moveTo(25, 7)
+        moon.arcTo(QRectF(6, 6, 28, 28), 70, 250)
+        moon.arcTo(QRectF(14, 7, 20, 20), 250, -180)
+        p.drawPath(moon)
+    elif kind == "auto":
+        p.drawEllipse(QRectF(7, 7, 26, 26))
+        half = QPainterPath(); half.moveTo(20, 7); half.arcTo(QRectF(7, 7, 26, 26), 90, 180); half.closeSubpath()
+        p.save(); p.setBrush(p.pen().color()); p.drawPath(half); p.restore()
+    elif kind == "sparkle":
+        star = QPainterPath(); star.moveTo(18, 6)
+        star.quadTo(19, 17, 30, 18); star.quadTo(19, 19, 18, 30); star.quadTo(17, 19, 6, 18); star.quadTo(17, 17, 18, 6)
+        p.drawPath(star); p.drawLine(31, 6, 31, 12); p.drawLine(28, 9, 34, 9)
+    elif kind == "still":
+        p.drawRoundedRect(QRectF(11, 9, 6, 22), 2, 2); p.drawRoundedRect(QRectF(23, 9, 6, 22), 2, 2)
+    elif kind in ("sound", "mute"):
+        p.drawPolyline([QPointF(6, 16), QPointF(12, 16), QPointF(20, 9), QPointF(20, 31), QPointF(12, 24),
+                        QPointF(6, 24), QPointF(6, 16)])
+        if kind == "sound":
+            p.drawArc(QRectF(17, 13, 10, 14), -50 * 16, 100 * 16)
+            p.drawArc(QRectF(17, 8, 17, 24), -50 * 16, 100 * 16)
+        else:
+            p.drawLine(25, 15, 33, 25); p.drawLine(33, 15, 25, 25)
     elif kind == "plus":
         p.drawLine(20, 9, 20, 31); p.drawLine(9, 20, 31, 20)
     elif kind == "check":

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, Q
 from toolboxcli.data.catalog import find_tool
 from toolboxcli.core.runners import RUNNERS, Step, Progress, Log, Done
 from toolboxcli.core.platform import OUTPUT_ROOT, unique_path
-from .common import (label, button, error, configure_dialog, ElidedLabel, JobPanel, title_case,
+from .common import (label, button, error, configure_dialog, ElidedLabel, JobPanel, title_case, SelectBox,
                      open_file, open_files, open_folder, show_toast, main_window)
 from .catalog import action_label, running_label
 from .cards import icon_chip, tone_pill, sharp_pixmap
@@ -391,7 +391,7 @@ class ToolForm(QDialog):
             layout.addSpacing(4)
             layout.addWidget(label(spec.prompt, "fieldLabel", True))
             if spec.kind == "choice":
-                field = QComboBox()
+                field = SelectBox()
                 for choice in spec.choices:
                     field.addItem(title_case(choice), choice)
                 field.setMinimumHeight(42)
